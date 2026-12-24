@@ -19,6 +19,31 @@ for r in rows(alt):
     lang, name = r[2], r[3]; preferred = len(r) > 4 and r[4] == "1"; old = len(r) > 7 and r[7] == "1"
     if lang in LANG and not old and (preferred or lang not in p["l"]): p["l"][lang] = name
     elif lang in ("en", "") and name.isascii(): p["also"].add(name)
+# Wikidata (CC0) knows many more names in Indian languages. Linked by GeoNames number.
+import re, time, urllib.parse
+SCRIPT = dict(hi="\u0900-\u097f", te="\u0c00-\u0c7f", kn="\u0c80-\u0cff", ta="\u0b80-\u0bff", ml="\u0d00-\u0d7f")
+ok = lambda k, v: re.fullmatch(f"[{SCRIPT[k]}\u200c\u200d .()-]+", v) is not None
+clean = lambda v: re.split(r"[,(]", v)[0].strip()
+ids = sorted(places, key=lambda i: -places[i]["pop"]); found = 0
+for n in range(0, len(ids), 250):
+    q = "SELECT ?g ?l WHERE { VALUES ?g { %s } ?i wdt:P1566 ?g; rdfs:label ?l. FILTER(LANG(?l) IN ('hi','te','kn','ta','ml')) }" % " ".join(f'"{i}"' for i in ids[n:n + 250])
+    for attempt in range(4):
+        try:
+            r = urllib.request.Request("https://query.wikidata.org/sparql", data=urllib.parse.urlencode({"query": q}).encode(), headers={"User-Agent": "SunStripPlaceList/1.0 (https://github.com/ragzvamz/SunStrip-Weather)", "Accept": "application/sparql-results+json"})
+            data = json.load(urllib.request.urlopen(r, timeout=90)); break
+        except Exception as e: print("retry", n, e); time.sleep(10 * (attempt + 1)); data = {"results": {"bindings": []}}
+    for b in data["results"]["bindings"]:
+        k, v = b["l"]["xml:lang"], clean(b["l"]["value"])
+        if v and ok(k, v): places[b["g"]["value"]]["l"][k] = v; found += 1
+    time.sleep(1)
+print(found, "names from Wikidata")
+for p in places.values(): p["l"] = {k: v for k, v in p["l"].items() if ok(k, v)}
+# The same place listed twice: keep the larger.
+seen = {}
+for i in ids:
+    p = places[i]; key = (p["ascii"], p["state"])
+    if key in seen and abs(seen[key]["lat"] - p["lat"]) < 0.3 and abs(seen[key]["lon"] - p["lon"]) < 0.3: seen[key]["l"] = {**p["l"], **seen[key]["l"]}; del places[i]
+    else: seen[key] = p
 plain = lambda s: "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
 out = []
 for p in sorted(places.values(), key=lambda p: -p["pop"]):
