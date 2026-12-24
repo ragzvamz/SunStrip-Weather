@@ -6,10 +6,11 @@ import org.json.JSONObject
 data class Weather(
     val madeAt: Long, val temp: Double, val measured: Boolean, val readAt: Long, val stationKm: Int?,
     val condition: String?, val high: Double?, val low: Double?, val rain: Rain?, val air: Air?,
-    val hours: List<Hour>, val forecastAt: Long, val credits: List<String>,
+    val hours: List<Hour>, val days: List<Day>, val forecastAt: Long, val credits: List<String>,
 ) {
     data class Rain(val now: Boolean, val startsAt: Long?)
     data class Air(val pm25: Double, val aqi: Int, val rating: String)
+    data class Day(val date: String, val high: Double, val low: Double, val condition: String?)
     data class Hour(val t: Long, val temp: Double, val condition: String?, val chance: Int?)
 
     /** Rain news is dropped once the forecast behind it is 6 hours old. */
@@ -23,14 +24,16 @@ data class Weather(
         fun parse(text: String): Weather {
             val j = JSONObject(text)
             val now = j.getJSONObject("now")
-            val today = j.getJSONArray("days").optJSONObject(0)
+            val list = j.getJSONArray("days")
+            val days = (0 until list.length()).map { list.getJSONObject(it) }
+                .map { Day(it.getString("date"), it.getDouble("high"), it.getDouble("low"), it.text("condition")) }
             val hours = j.getJSONArray("hours")
             val credits = j.getJSONArray("credits")
             return Weather(
                 madeAt = j.getLong("generatedAt"), temp = now.getDouble("temp"),
                 measured = now.getString("kind") == "measured", readAt = now.getLong("at"),
                 stationKm = now.obj("station")?.optInt("km"), condition = now.text("condition"),
-                high = today?.double("high"), low = today?.double("low"),
+                high = days.firstOrNull()?.high, low = days.firstOrNull()?.low, days = days,
                 rain = j.obj("rain")?.takeIf { it.getBoolean("expected") }
                     ?.let { Rain(it.getBoolean("now"), if (it.isNull("startsAt")) null else it.getLong("startsAt")) },
                 air = j.obj("air")?.let { a -> a.getJSONObject("india").let { Air(a.getDouble("pm25"), it.getInt("value"), it.getString("rating")) } },

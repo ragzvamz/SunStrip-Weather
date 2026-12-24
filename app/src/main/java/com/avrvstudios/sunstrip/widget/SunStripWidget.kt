@@ -97,7 +97,7 @@ private fun Weather(context: Context, w: Weather, place: Place, now: Long, store
     val density = context.resources.displayMetrics.density
     val fit = Fit(context)
     val coming = w.hours.filter { it.t > now }
-    val plan = Plan.of(width, height, scale, w.rainAt(now) != null, w.air != null, coming.isNotEmpty())
+    val plan = Plan.of(width, height, scale, w.rainAt(now) != null, w.air != null, coming.isNotEmpty(), w.days.size > 1)
     val inner = width - 2 * plan.pad
     val full = inner.toFloat()
     val degrees = Words.degrees(w.temp) + if (plan.wide) "C" else ""
@@ -144,6 +144,10 @@ private fun Weather(context: Context, w: Weather, place: Place, now: Long, store
             Hours(context, coming, plan.hours, place, density, fit, full / plan.hours - 2)
             Spacer(GlanceModifier.defaultWeight())
         }
+        if (plan.days > 0) {
+            Days(context, w.days.drop(1), plan.days, density, fit, full / plan.days - 2)
+            Spacer(GlanceModifier.defaultWeight())
+        }
         val scene = Sky.scene(now, place.lat, place.lon)
         Image(
             ImageProvider(SkyPainter.strip(inner.toFloat(), plan.strip.toFloat(), density, scene, w.condition)),
@@ -170,10 +174,23 @@ private fun Hours(context: Context, coming: List<Weather.Hour>, count: Int, plac
             Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Line(Words.hour(context, h.t), room, fit, Plan.SMALL, SOFT)
                 Image(
-                    ImageProvider(SkyPainter.symbol(26f, density, h.condition, Sky.isDay(h.t, place.lat, place.lon))),
-                    Words.condition(context, h.condition), GlanceModifier.size(26.dp),
+                    ImageProvider(SkyPainter.symbol(Plan.SYMBOL.toFloat(), density, h.condition, Sky.isDay(h.t, place.lat, place.lon))),
+                    Words.condition(context, h.condition), GlanceModifier.size(Plan.SYMBOL.dp),
                 )
                 Line(Words.degrees(h.temp), room, fit, Plan.SMALL, INK, FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Days(context: Context, days: List<Weather.Day>, count: Int, density: Float, fit: Fit, room: Float) {
+    Row(GlanceModifier.fillMaxWidth()) {
+        days.take(count).forEach { d ->
+            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Line(Words.day(d.date), room, fit, Plan.SMALL, SOFT)
+                Image(ImageProvider(SkyPainter.symbol(Plan.SYMBOL.toFloat(), density, d.condition, true)), Words.condition(context, d.condition), GlanceModifier.size(Plan.SYMBOL.dp))
+                Line(Words.degrees(d.high) + " " + Words.degrees(d.low), room, fit, Plan.SMALL, INK, FontWeight.Medium)
             }
         }
     }

@@ -41,10 +41,10 @@ class LogicTest {
     @Test fun `the plan never needs more height than there is, at any size`() {
         for (w in 110..420 step 10) for (h in 110..460 step 10) for (s in listOf(1f, 1.15f, 1.3f, 1.5f)) for (rain in listOf(true, false)) {
             val p = Plan.of(w, h, s, rain, true, true)
-            var need = 2 * p.pad + p.strip + 4 + Plan.line(Plan.SMALL, s) + Plan.line(p.temp, s)
+            var need = 2 * p.pad + p.strip + 4 + Plan.line(Plan.SMALL, s) + maxOf(Plan.line(p.temp, s), if (p.wide) listOf(p.second, p.condition).count { it } * Plan.line(Plan.TEXT, s) else 0)
             if (!p.wide) { listOf(p.second, p.condition).forEach { if (it) need += Plan.line(Plan.TEXT, s) }; listOf(p.kind && !p.kindBeside, p.place).forEach { if (it) need += Plan.line(Plan.SMALL, s) }; if (p.air) need += 2 * Plan.line(Plan.SMALL, s) }
             else if (p.air) need += Plan.line(Plan.TEXT, s)
-            if (p.hours > 0) need += 2 * Plan.line(Plan.SMALL, s) + 26
+            listOf(p.hours, p.days).forEach { if (it > 0) need += 2 * Plan.line(Plan.SMALL, s) + Plan.SYMBOL }
             assertTrue("$w x $h at $s needs $need: $p", need <= h)
             if (rain && s <= 1.15f && h >= 130) assertTrue("no rain line at $w x $h at $s: $p", p.second)
         }

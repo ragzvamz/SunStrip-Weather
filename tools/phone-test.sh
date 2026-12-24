@@ -1,0 +1,53 @@
+#!/bin/bash
+# Installs the app on a virtual Android 16 phone and uses it as a person would,
+# with the live weather server. Pictures go to phone/.
+set -u
+APK=$1; APP=com.avrvstudios.sunstrip.test; mkdir -p phone; FAILED=0
+SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
+IMAGE="system-images;android-36;google_apis;x86_64"
+yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null 2>&1
+echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_7 --force > /dev/null
+emulator -avd phone -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -memory 3072 > emulator.log 2>&1 &
+timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "The virtual phone did not start"; tail -20 emulator.log; exit 1; }
+sleep 15
+shot() { adb exec-out screencap -p > "phone/phone-$1.png"; }
+ui() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-out cat /sdcard/ui.xml; }
+find_text() { ui | python3 -c "
+import sys,re
+x=sys.stdin.read()
+for n in re.findall(r'<node [^>]*>',x):
+    t=re.search(r' text=\"([^\"]*)\"',n)[1]; d=re.search(r'content-desc=\"([^\"]*)\"',n)[1]
+    if re.search(sys.argv[1],t) or re.search(sys.argv[1],d):
+        a=[int(i) for i in re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups()]; print((a[0]+a[2])//2,(a[1]+a[3])//2); break" "$1"; }
+tap() { p=$(find_text "$1"); [ -n "$p" ] && adb shell input tap $p && sleep "${2:-2}"; }
+check() { if [ -n "$2" ]; then echo "PASS  $1"; else echo "FAIL  $1"; FAILED=1; fi; }
+
+adb shell settings put system time_12_24 12; adb shell cmd location set-location-enabled true
+adb shell service call alarm 3 s16 Asia/Kolkata > /dev/null 2>&1; adb shell setprop persist.sys.timezone Asia/Kolkata
+adb install -r "$APK" | tail -1
+adb emu geo fix 77.5946 12.9716 > /dev/null
+adb logcat -c
+adb shell am start -W -n $APP/com.avrvstudios.sunstrip.MainActivity | grep -E 'TotalTime|Error'
+sleep 4; shot 1-setup; check "setup screen opens" "$(find_text 'Use my location')"
+for i in 1 2 3 4 5 6; do adb emu geo fix 77.5946 12.9716 > /dev/null; sleep 1; done &
+tap 'Use my location' 3; shot 2-permission
+tap '^(While using the app|WHILE USING THE APP)$' 22; shot 3-after-location
+if [ -z "$(find_text 'Refresh now')" ]; then echo "NOTE  location was not found on the virtual phone, so a city is chosen"; tap '^Bengaluru$' 12; fi
+shot 4-page; check "live weather arrives" "$(find_text 'Updated [0-9]{2}-')"; ui | grep -oE 'text="[^"]{2,}"' | head -40
+adb shell cmd location set-location-enabled false
+for i in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 1; done
+tap 'Add the widget' 4; shot 5-add; tap '^(Add to home screen|Add automatically|Add|ADD.*)$' 4
+adb shell input keyevent HOME; sleep 5; shot 6-home; check "widget is on the Home screen" "$(find_text '(Measured|Estimate)')"
+BEFORE=$(adb shell run-as $APP true 2>/dev/null; adb shell dumpsys alarm | grep -c "$APP")
+check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"
+check "scheduled work is set" "$(adb shell dumpsys jobscheduler | grep -m1 "$APP/androidx.work")"
+sleep 5; tap '(Measured|Estimate)' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
+for i in 1 2 3 4; do adb shell input swipe 540 1700 540 500 400; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
+adb shell cmd uimode night yes; adb shell input keyevent HOME; sleep 5; shot 9-dark
+echo "Restarting"; adb reboot; sleep 10
+timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 60
+check "alarm is back after a restart, without opening the app" "$(adb shell dumpsys alarm | grep -m1 "$APP")"
+shot 10-restarted
+adb logcat -d -b crash > crash.txt; grep -A25 "$APP" crash.txt | head -60
+check "no crash" "$(grep -q "$APP" crash.txt || echo none)"
+adb emu kill > /dev/null 2>&1; exit $FAILED

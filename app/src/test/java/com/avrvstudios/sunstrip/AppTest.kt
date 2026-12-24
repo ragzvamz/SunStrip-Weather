@@ -62,7 +62,8 @@ class AppTest {
         frame.draw(Canvas(b)); save(name, b)
         val shown = texts(frame).filter { it.text.isNotEmpty() }
         for (t in shown) {
-            val at = IntArray(2).also { var v: View = t; while (v !== frame) { it[0] += v.left; it[1] += v.top; v = v.parent as View } }
+            val at = IntArray(2).also { var v: View = t; while (v !== frame) { it[0] += v.left; it[1] += v.top; v = v.parent as View
+                assertTrue("$name: '${t.text}' is cut by the box around it", it[1] >= 0 && it[1] + t.height <= v.height + 1 && it[0] + t.width <= v.width + 1) } }
             val l = t.layout ?: throw AssertionError("$name: '${t.text}' was not laid out")
             assertTrue("$name: '${t.text}' is cut at the bottom", at[1] + t.height <= frame.height && l.height <= t.height + 1)
             assertTrue("$name: '${t.text}' is too wide (${l.getLineWidth(0)} in ${t.width})", l.getLineWidth(0) <= t.width + 1 && l.getLineEnd(0) >= t.text.length && l.getEllipsisCount(0) == 0)

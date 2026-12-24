@@ -8,6 +8,7 @@ import com.avrvstudios.sunstrip.data.Trigger
 import com.avrvstudios.sunstrip.data.Weather
 import com.avrvstudios.sunstrip.sky.Sky
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -24,6 +25,9 @@ object Words {
     fun hour(c: Context, t: Long) = if (DateFormat.is24HourFormat(c)) format(t, "HH:00") else small(format(t, "h a"))
     /** Always the date first, as DD-MMM-YY. */
     fun stamp(c: Context, t: Long) = "${format(t, "dd-MMM-yy")} ${time(c, t)}"
+
+    /** "Fri" for a date such as 2026-12-25. */
+    fun day(date: String): String = LocalDate.parse(date).format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH))
 
     fun degrees(v: Double) = "${v.roundToInt()}°"
 
