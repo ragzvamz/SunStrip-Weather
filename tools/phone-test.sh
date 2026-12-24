@@ -4,9 +4,11 @@
 set -u
 APK=$1; APP=com.avrvstudios.sunstrip.test; mkdir -p phone; FAILED=0
 SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
 IMAGE="system-images;android-36;google_apis;x86_64"
 yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null 2>&1
-echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_7 --force > /dev/null
+echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_7 --force 2>&1 | tail -3
+emulator -list-avds
 emulator -avd phone -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -memory 3072 > emulator.log 2>&1 &
 timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "The virtual phone did not start"; tail -20 emulator.log; exit 1; }
 sleep 15
