@@ -1,0 +1,20 @@
+# Rebuilds the offline list of areas inside cities. Puts it on the "areas" branch for review.
+name: Area list
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/areas.py", ".github/workflows/areas.yml"]
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          set -o pipefail
+          python3 tools/areas.py | tee report.txt
+          mkdir out && cp areas.tsv report.txt out/ && cd out && git init -q -b areas && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Area list"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" areas
