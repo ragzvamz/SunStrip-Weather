@@ -38,6 +38,21 @@ for n in range(0, len(ids), 250):
     time.sleep(1)
 print(found, "names from Wikidata")
 for p in places.values(): p["l"] = {k: v for k, v in p["l"].items() if ok(k, v)}
+DISTRICT = " जिला जिल्हा ज़िला నగరం జిల్లా ಜಿಲ್ಲೆ மாவட்டம் ജില്ല ".split()
+for p in places.values(): p["l"] = {k: " ".join(w for w in v.split() if w not in DISTRICT) or v for k, v in p["l"].items()}
+# Telugu, Kannada and Malayalam spell by sound with matching letters, so a missing name can be
+# written from another of the three.
+START = dict(te=0x0C00, kn=0x0C80, ml=0x0D00)
+CHILLU = {"\u0d28": "\u0d7b", "\u0d30": "\u0d7c", "\u0d32": "\u0d7d", "\u0d33": "\u0d7e", "\u0d23": "\u0d7a"}
+def rewrite(v, a, b):
+    if a == "ml": v = "".join(next((c + "\u0d4d" for c, x in CHILLU.items() if x == ch), ch) for ch in v)
+    out = "".join(chr(ord(c) - START[a] + START[b]) if START[a] <= ord(c) < START[a] + 0x80 else c for c in v)
+    if b == "ml": out = re.sub("([\u0d28\u0d30\u0d32\u0d33\u0d23])\u0d4d(?=\\s|$)", lambda m: CHILLU[m[1]], out)
+    return out if all(unicodedata.category(c) != "Cn" for c in out) else None
+for p in places.values():
+    for b, donors in dict(te=["kn"], kn=["te"], ml=["kn", "te"]).items():
+        for a in donors:
+            if b not in p["l"] and a in p["l"] and (x := rewrite(p["l"][a], a, b)): p["l"][b] = x; break
 # The same place listed twice: keep the larger.
 seen = {}
 for i in ids:
