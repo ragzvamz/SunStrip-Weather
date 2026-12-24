@@ -1,0 +1,45 @@
+package com.avrvstudios.sunstrip.data
+
+import org.json.JSONObject
+
+/** The server's reply. Times are seconds since 1970, temperatures are Celsius. */
+data class Weather(
+    val madeAt: Long, val temp: Double, val measured: Boolean, val readAt: Long, val stationKm: Int?,
+    val condition: String?, val high: Double?, val low: Double?, val rain: Rain?, val air: Air?,
+    val hours: List<Hour>, val forecastAt: Long, val credits: List<String>,
+) {
+    data class Rain(val now: Boolean, val startsAt: Long?)
+    data class Air(val pm25: Double, val aqi: Int, val rating: String)
+    data class Hour(val t: Long, val temp: Double, val condition: String?, val chance: Int?)
+
+    /** Rain news is dropped once the forecast behind it is 6 hours old. */
+    fun rainAt(now: Long) = rain?.takeIf { now - madeAt < 6 * 3600 && (it.now.not() || now - madeAt < 2 * 3600) }
+
+    companion object {
+        private fun JSONObject.double(k: String) = if (isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
+        private fun JSONObject.text(k: String) = if (isNull(k)) null else optString(k).ifEmpty { null }
+        private fun JSONObject.obj(k: String) = if (isNull(k)) null else optJSONObject(k)
+
+        fun parse(text: String): Weather {
+            val j = JSONObject(text)
+            val now = j.getJSONObject("now")
+            val today = j.getJSONArray("days").optJSONObject(0)
+            val hours = j.getJSONArray("hours")
+            val credits = j.getJSONArray("credits")
+            return Weather(
+                madeAt = j.getLong("generatedAt"), temp = now.getDouble("temp"),
+                measured = now.getString("kind") == "measured", readAt = now.getLong("at"),
+                stationKm = now.obj("station")?.optInt("km"), condition = now.text("condition"),
+                high = today?.double("high"), low = today?.double("low"),
+                rain = j.obj("rain")?.takeIf { it.getBoolean("expected") }
+                    ?.let { Rain(it.getBoolean("now"), if (it.isNull("startsAt")) null else it.getLong("startsAt")) },
+                air = j.obj("air")?.let { a -> a.getJSONObject("india").let { Air(a.getDouble("pm25"), it.getInt("value"), it.getString("rating")) } },
+                hours = (0 until hours.length()).map { hours.getJSONObject(it) }.map {
+                    Hour(it.getLong("t"), it.getDouble("temp"), it.text("condition"), it.double("chance")?.toInt())
+                },
+                forecastAt = j.getJSONObject("forecast").getLong("fetchedAt"),
+                credits = (0 until credits.length()).map { credits.getJSONObject(it).getString("name") },
+            )
+        }
+    }
+}
