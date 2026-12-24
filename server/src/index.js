@@ -57,7 +57,17 @@ async function weather(url, env, ctx) {
 }
 
 // Every 10 minutes: read all stations in one call, then log the test cities.
-export async function tick(env, now) {
+const status = (env, now, errors) => env.DB.prepare(`INSERT OR REPLACE INTO cache VALUES ('status', ?, ?, 0, NULL)`)
+  .bind(JSON.stringify({ errors: [...new Set(errors)] }), now);
+
+export async function run(env, now) {
+  // Written first and replaced at the end, so a task that is cut off is visible in /health.
+  await status(env, now, ["the last task started but did not finish"]).run();
+  try { await tick(env, now); }
+  catch (e) { await status(env, now, [`the last task failed: ${e.name}`]).run(); }
+}
+
+async function tick(env, now) {
   const first = await load(env, ["stations"], now), set = first.set, was = first.cache.stations?.body ?? {};
   let stations = was;
   const errors = [], entries = [], calls = { stations: 1, met: 0, weatherapi: 0 };
@@ -85,7 +95,7 @@ export async function tick(env, now) {
   }
   const more = [
     env.DB.prepare(`INSERT OR IGNORE INTO samples SELECT value->>0, value->>1, value->>2, value->>3, value->>4, value->>5, value->>6 FROM json_each(?)`).bind(JSON.stringify(samples)),
-    env.DB.prepare(`INSERT OR REPLACE INTO cache VALUES ('status', ?, ?, 0, NULL)`).bind(JSON.stringify({ errors: [...new Set(errors)] }), now),
+    status(env, now, errors),
   ];
   if (now % 86400 < RETRY) more.push( // once a day
     env.DB.prepare("DELETE FROM cache WHERE fetched < ? AND expires < ?").bind(now - 2 * 86400, now),
@@ -118,5 +128,5 @@ export default {
       return reply({ error: "not_found" }, 404);
     } catch { return reply({ error: "server" }, 500); } // no detail, so nothing private can leak
   },
-  async scheduled(event, env) { await tick(env, Math.floor(event.scheduledTime / 1000)); },
+  async scheduled(event, env) { await run(env, Math.floor(event.scheduledTime / 1000)); },
 };

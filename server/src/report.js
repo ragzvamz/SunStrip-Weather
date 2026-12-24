@@ -45,7 +45,7 @@ export function page(r, days) {
 <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui;max-width:52rem;margin:2rem auto;padding:0 1rem}div{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.5rem;border-bottom:1px solid #8886;white-space:nowrap}small{opacity:.75}</style>
 <h1>Forecast against airport readings, last ${days} days</h1>
 <p><b>MET Norway:</b> typical error ${deg(r.met)}. ${verdict(r.met)}.<br><b>WeatherAPI.com:</b> typical error ${deg(r.weatherapi)}. ${verdict(r.weatherapi)}.<br>
-<b>Rain:</b> ${of(r.rain.warned, r.rain.spells)} rain spells were shown an hour ahead (goal 70%). ${of(r.rain.falseAlerts, r.rain.alerts)} rain warnings were followed by 12 dry hours.</p>
+<b>Rain shown an hour ahead (goal 70%):</b> ${of(r.rain.warned, r.rain.spells)}.<br><b>Rain warnings followed by 12 dry hours:</b> ${of(r.rain.falseAlerts, r.rain.alerts)}.</p>
 <div><table><tr><th>City<th>MET Norway<th>WeatherAPI.com<th>Rain shown ahead<th>Readings</tr>
 ${r.cities.map(c => `<tr><td>${c.city}<td>${deg(c.met)} <small>${lean(c.met)}</small><td>${deg(c.weatherapi)} <small>${lean(c.weatherapi)}</small><td>${of(c.rain.warned, c.rain.spells)}<td>${c.met.readings}</tr>`).join("\n")}
 </table></div><p><small>Typical error is the median difference from the airport thermometer, at the airport itself.</small></p></html>`;

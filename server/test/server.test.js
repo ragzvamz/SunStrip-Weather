@@ -50,6 +50,11 @@ test("the 10-minute task stores stations and logs 10 cities", async () => {
   assert.equal(h.json.weatherApiCallsToday, 10);
   const p = await ask("/report"); assert.match(p.text, /Bengaluru/); assert.match(p.text, /1\.0°C/);
 });
+test("a task that crashes says so", async () => {
+  await db.prepare("ALTER TABLE samples RENAME TO hidden").run();
+  await tick(); const h = await ask("/health"); await db.prepare("ALTER TABLE hidden RENAME TO samples").run();
+  assert.equal(h.json.lastRunMinutesAgo, 0); assert.match(h.json.problems[0], /failed/); assert.equal(h.status, 503);
+});
 test("the second station address is tried when the first fails", async () => {
   const good = feeds["aviationweather.gov"]; feeds["aviationweather.gov"] = u => (u.pathname.startsWith("/api/data") ? new R("", { status: 404 }) : good());
   await tick(); assert.equal((await ask("/health")).json.stations, 10);
