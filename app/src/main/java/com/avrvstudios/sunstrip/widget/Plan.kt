@@ -40,7 +40,7 @@ data class Plan(
             val largest = if (wide && h in 200..260) 38 else 46 // leaves room for the hours
             // The temperature is the largest item, and gives way first when the text size is large.
             // It is only digits, so it never needs the taller lines.
-            val temp = listOf(46, 38, 32, 26, 20).filter { it <= largest }.first { it == 20 || line(it, scale) <= left * (if (h < 200) 0.62f else 0.40f) || (wide && line(it, scale) <= left) }
+            val temp = listOf(46, 38, 32, 26, 20).filter { it <= largest }.first { it == 20 || (line(it, scale) <= left * (if (h < 200) 0.62f else 0.40f) && (!wish.rain || line(it, scale) + text <= left)) || (wide && line(it, scale) <= left) }
             // Two lines may stand beside the temperature on wide widgets.
             val beside = if (!wide) 0 else if (2 * text <= maxOf(line(temp, scale), minOf(left, line(temp, scale) + 8))) 2 else 1
             left -= if (wide) maxOf(line(temp, scale), beside * text) else line(temp, scale)

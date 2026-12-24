@@ -130,8 +130,9 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
     val condition: @Composable () -> Unit = { if (plan.condition) pen.Line(Words.condition(context, w.condition), side, Plan.TEXT, pen.ink, FontWeight.Medium) }
     val change: @Composable () -> Unit = { if (plan.second && second != null) pen.Line(second, side, Plan.TEXT, if (rain != null) pen.rain else pen.soft, if (rain != null) FontWeight.Bold else FontWeight.Normal) }
 
+    // Glance quietly drops whatever comes after the tenth item of a column, so this one has three parts.
     Column(GlanceModifier.fillMaxSize().padding(plan.pad.dp)) {
-        if (plan.wide) {
+        Column(GlanceModifier.fillMaxWidth()) { if (plan.wide) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(degrees, style = TextStyle(pen.ink, plan.temp.sp, FontWeight.Bold), maxLines = 1)
                 Spacer(GlanceModifier.width(6.dp))
@@ -161,7 +162,7 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
                 }
             }
             Calendar(pen, panchang, plan.calendar, full, false)
-        }
+        } }
         Spacer(GlanceModifier.defaultWeight())
         if (plan.hours > 0) {
             Strip(pen, coming.take(plan.hours).map { Cell(Words.hour(context, it.t), it.condition, Sky.isDay(it.t, place.lat, place.lon), Words.degrees(context, it.temp)) }, full / plan.hours - 2)
@@ -173,6 +174,7 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
         }
         val scene = Sky.scene(now, place.lat, place.lon)
         val bands = if (panchang != null && scene.body == Sky.Body.SUN) bands(panchang, now, place) else emptyList()
+        Column(GlanceModifier.fillMaxWidth()) {
         Image(
             ImageProvider(SkyPainter.strip(full, plan.strip.toFloat(), pen.density, scene, w.condition, pen.plain, bands)),
             Words.sky(context, scene) + ", " + Words.condition(context, w.condition),
@@ -183,6 +185,7 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
             val stampSize = fit.size(stamp, if (plan.wide) full * 0.7f else full, Plan.SMALL, old)
             if (plan.wide) Text(name, GlanceModifier.defaultWeight(), TextStyle(pen.soft, fit.size(name, full - fit.width(stamp, stampSize, old) - 6, Plan.SMALL).sp), maxLines = 1)
             Text(stamp, style = TextStyle(if (old) pen.ink else pen.soft, stampSize.sp, if (old) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
+        }
         }
     }
 }
