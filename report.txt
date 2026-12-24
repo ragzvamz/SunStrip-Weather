@@ -1,0 +1,3 @@
+215775 named places in OpenStreetMap
+28233 areas in 435 of 447 cities
+[('Hyderabad', 1889), ('Bengaluru', 1748), ('Kolkata', 1059), ('Delhi', 941), ('Chennai', 930), ('Mumbai', 821), ('Jaipur', 383), ('Visakhapatnam', 378), ('Tiruchirappalli', 350), ('Thiruvananthapuram', 319), ('Kollam', 303), ('Moradabad', 282), ('Ludhiana', 278), ('Thane', 254), ('Nellore', 249), ('Varanasi', 248), ('Nagpur', 243), ('Srinagar', 231), ('Vijayawada', 228), ('Kochi', 227), ('Ahmedabad', 215), ('Ranchi', 212), ('Amravati', 212), ('Najafgarh', 211), ('Coimbatore', 208)]
