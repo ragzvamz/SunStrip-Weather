@@ -9,7 +9,11 @@
     <string name="setup_why">SunStrip needs one place. It reads your approximate location only when you tap the button.</string>
     <string name="use_location">Use my location</string>
     <string name="finding">Finding your place…</string>
-    <string name="search_place">Search for a town or city</string>
+    <string name="search_place">Search for a city, town or area</string>
+    <string name="which_part">Which part of %1$s?</string>
+    <string name="whole_city">Whole city</string>
+    <string name="search_area">Search for an area</string>
+    <string name="back">Back</string>
     <string name="nothing_found">No place found. Try a nearby town.</string>
     <string name="no_location">Your location could not be found. Search for your town below.</string>
     <string name="outside_india">SunStrip works only in India for now.</string>

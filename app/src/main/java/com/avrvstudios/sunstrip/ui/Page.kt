@@ -3,6 +3,7 @@ package com.avrvstudios.sunstrip.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -169,10 +170,18 @@ private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) find() else problem = R.string.no_location }
+    // A city with known areas asks one more question: which part?
+    var city by remember { mutableStateOf<Places.Town?>(null) }
+    var areas by remember { mutableStateOf(emptyList<Places.Town>()) }
+    fun choose(town: Places.Town) {
+        scope.launch { val inside = Places.areasOf(context, town); if (inside.isEmpty()) onChosen(town.place) else { areas = inside; city = town } }
+    }
+    city?.let { AreaList(it, areas, { city = null }, onChosen); return }
+
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = edges()) {
         item(key = "top") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Heading(stringResource(R.string.setup_title))
                 Text(stringResource(R.string.setup_why), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button({ ask.launch(Locate.PERMISSION) }, Modifier.fillMaxWidth(), enabled = !finding) { Text(stringResource(if (finding) R.string.finding else R.string.use_location)) }
                 if (onCancel != null) OutlinedButton(onCancel, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
@@ -181,16 +190,44 @@ private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
                 if (typed.isNotBlank() && towns.isEmpty()) Text(stringResource(R.string.nothing_found))
             }
         }
-        items(towns) { town ->
-            val name = Words.place(context, town.place)
-            Column(Modifier.fillMaxWidth().clickable { onChosen(town.place) }.padding(vertical = 10.dp)) {
-                Text(name, fontSize = 17.sp)
-                Text(listOfNotNull(town.place.name.takeIf { it != name }, town.state).joinToString(", "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            HorizontalDivider()
-        }
+        items(towns) { TownRow(it, true) { choose(it) } }
     }
 }
+
+@Composable
+private fun AreaList(city: Places.Town, areas: List<Places.Town>, onBack: () -> Unit, onChosen: (Place) -> Unit) {
+    val context = LocalContext.current
+    var typed by rememberSaveable { mutableStateOf("") }
+    val shown = remember(typed, areas) { Places.key(typed).let { k -> if (k.isEmpty()) areas else areas.filter { t -> t.keys.any { it.startsWith(k) } } + areas.filter { t -> t.keys.none { it.startsWith(k) } && t.keys.any { k in it } } } }
+    BackHandler(onBack = onBack)
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = edges()) {
+        item(key = "top") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Heading(stringResource(R.string.which_part, Words.place(context, city.place)))
+                Button({ onChosen(city.place) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.whole_city)) }
+                OutlinedButton(onBack, Modifier.fillMaxWidth()) { Text(stringResource(R.string.back)) }
+                OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp), label = { Text(stringResource(R.string.search_area)) }, singleLine = true)
+                if (shown.isEmpty()) Text(stringResource(R.string.nothing_found))
+            }
+        }
+        items(shown) { TownRow(it, false) { onChosen(it.place) } }
+    }
+}
+
+@Composable
+private fun TownRow(town: Places.Town, where: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val name = Words.place(context, town.place)
+    val note = listOfNotNull(town.place.name.takeIf { it != name }, Words.city(context, town.place).takeIf { where }, town.state.takeIf { where && town.place.city == null }).joinToString(", ")
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)) {
+        Text(name, fontSize = 17.sp)
+        if (note.isNotEmpty()) Text(note, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
 
 @Composable
 private fun Title(text: Int) = Text(stringResource(text), Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -265,7 +302,7 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
                 history.take(48).forEach { Entry(it) }
             }
         }
-        item { Note(stringResource(R.string.credits) + ": " + ((weather?.credits ?: emptyList()) + listOf("GeoNames (CC BY 4.0)", "Wikidata")).joinToString(", ")) }
+        item { Note(stringResource(R.string.credits) + ": " + ((weather?.credits ?: emptyList()) + listOf("GeoNames (CC BY 4.0)", "Wikidata", "© OpenStreetMap contributors (ODbL)")).joinToString(", ")) }
     }
 }
 
@@ -277,7 +314,7 @@ private fun Options(store: Store, place: Place, onPlace: () -> Unit, set: (Store
     Text(stringResource(R.string.preview), fontWeight = FontWeight.Medium)
     Preview()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.place) + ": " + Words.place(context, place), Modifier.weight(1f))
+        Text(stringResource(R.string.place) + ": " + Words.full(context, place), Modifier.weight(1f))
         TextButton(onPlace) { Text(stringResource(R.string.change)) }
     }
     Choice(R.string.refresh_every, listOf(30 to R.string.minutes_30, 60 to R.string.hours_1, 120 to R.string.hours_2, 360 to R.string.hours_6).map { it.first to stringResource(it.second) }, store.everyMinutes) {
@@ -337,7 +374,7 @@ private fun Today(p: Panchang.Day) {
 @Composable
 private fun Now(store: Store, place: Place, weather: Weather?, now: Long, busy: Boolean) {
     val context = LocalContext.current
-    Text(Words.place(context, place), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(Words.full(context, place), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (weather == null) {
         val last = store.history.firstOrNull()?.outcome
         if (!busy && last != null && last != Outcome.OK) Text(Words.outcome(context, last))

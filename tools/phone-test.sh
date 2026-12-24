@@ -59,10 +59,15 @@ check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"
 check "scheduled work is set" "$(adb shell dumpsys jobscheduler | grep -m1 "$APP/androidx.work")"
 sleep 5; tap '(Measured|Estimate)' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
 for i in $(seq 14); do [ -n "$(find_text 'Widget tap · Updated')" ] && break; adb shell input swipe 540 1700 540 700 300; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
+# A part of a city can be chosen, first through the city and then by searching for it.
+open_place() { tap '(Measured|Estimate)' 5; for i in $(seq 9); do [ -n "$(find_text '^Change$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^Change$' 3; }
+home; open_place; tap 'Bengaluru' 5; shot 14-areas; check "a city offers its areas" "$(find_text 'Which part of Bengaluru')"
+tap 'Search for an area' 2; adb shell input text Whitefield; sleep 4; shot 15-area-search; adb shell input keyevent BACK; sleep 2; tap '^Whitefield$' 10; shot 16-area-page
+check "the page shows the area" "$(find_text 'Whitefield, Bengaluru')"; home; sleep 3; shot 17-area-widget; check "so does the widget with the area" "$(find_text 'Whitefield')"
 # Settings reach both the page and the widget.
 seek() { for i in $(seq 16); do [ -n "$(find_text "$1")" ] && return; adb shell input swipe 540 900 540 1500 300; sleep 1; done; }
 seek '^हिन्दी$'; tap '^हिन्दी$' 4; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 700 540 1900 200; done; sleep 2; shot 12-hindi
-check "the page changes to Hindi" "$(find_text 'बेंगलुरु')"; home; sleep 3; shot 13-hindi-widget; check "so does the widget" "$(find_text 'मापा गया|अनुमान')"
+check "the page changes to Hindi" "$(find_text 'अगले 24 घंटे')"; home; sleep 3; shot 13-hindi-widget; check "so does the widget" "$(find_text 'मापा गया|अनुमान')"
 tap 'मापा गया|अनुमान' 5; for i in $(seq 16); do [ -n "$(find_text '^English$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^English$' 4
 # The widget itself must show the new time, not only the page. The second tap comes
 # seconds after the first, while Android still holds the widget in memory.

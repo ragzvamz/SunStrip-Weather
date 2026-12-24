@@ -8,6 +8,7 @@ GitHub builds and tests every change, then puts the results on the [`builds`](..
 
 - **Refresh:** scheduled work at the chosen interval, with an alarm as backup. In deep sleep Android blocks the internet for ordinary apps, so the widget catches up when the phone is picked up.
 - **Privacy:** the approximate location is read once and stays on the phone. Only an area of about 11 km is sent.
+- **Place data:** `places.tsv` comes from [GeoNames](https://www.geonames.org) (CC BY 4.0) and Wikidata (CC0). `areas.tsv` is made from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and is available under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/).
 - **Test key:** `app/test-key.jks` is public on purpose. It signs test builds only (`com.avrvstudios.sunstrip.test`), never the Google Play app.
 
 

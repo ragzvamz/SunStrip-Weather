@@ -8,8 +8,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** [names] holds the name in each of [Places.LANGUAGES], empty where none is known. */
-data class Place(val name: String?, val lat: Double, val lon: Double, val names: List<String> = emptyList()) {
+data class Place(val name: String?, val lat: Double, val lon: Double, val names: List<String> = emptyList(),
+    /** The city around an area, with its names, or null if the place is itself a town. */
+    val city: String? = null, val cityNames: List<String> = emptyList()) {
     fun label(language: String): String? = names.getOrNull(Places.LANGUAGES.indexOf(language))?.ifEmpty { null } ?: name
+    fun cityLabel(language: String): String? = cityNames.getOrNull(Places.LANGUAGES.indexOf(language))?.ifEmpty { null } ?: city
 }
 
 enum class Trigger { AUTO, BACKUP, TAP, BUTTON, SETUP }
@@ -20,11 +23,13 @@ data class Attempt(val at: Long, val trigger: Trigger, val outcome: Outcome)
 class Store(context: Context) {
     private val p = context.applicationContext.getSharedPreferences("sunstrip", Context.MODE_PRIVATE)
 
+    private fun JSONObject.list(k: String) = optJSONArray(k)?.let { n -> (0 until n.length()).map(n::getString) } ?: emptyList()
+
     var place: Place?
         get() = p.getString("place", null)?.let { JSONObject(it) }
-            ?.let { Place(it.optString("name").ifEmpty { null }, it.getDouble("lat"), it.getDouble("lon"), it.optJSONArray("names")?.let { n -> (0 until n.length()).map(n::getString) } ?: emptyList()) }
+            ?.let { Place(it.optString("name").ifEmpty { null }, it.getDouble("lat"), it.getDouble("lon"), it.list("names"), it.optString("city").ifEmpty { null }, it.list("cityNames")) }
         set(v) = p.edit(commit = true) {
-            putString("place", v?.let { JSONObject().put("name", it.name ?: "").put("lat", it.lat).put("lon", it.lon).put("names", JSONArray(it.names)).toString() })
+            putString("place", v?.let { JSONObject().put("name", it.name ?: "").put("lat", it.lat).put("lon", it.lon).put("names", JSONArray(it.names)).put("city", it.city ?: "").put("cityNames", JSONArray(it.cityNames)).toString() })
         }
 
     var everyMinutes: Int

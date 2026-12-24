@@ -109,13 +109,18 @@ class AppTest {
     @Test fun widgetBeforeSetup() { store.place = null; assertEquals("Tap to choose a place", draw("empty-165x190", 165, 190).single().text.toString()) }
 
     @Test fun skies() {
-        val b = Bitmap.createBitmap(700, 1150, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(0xFFDDE3F0.toInt())
+        val b = Bitmap.createBitmap(1400, 640, Bitmap.Config.ARGB_8888); val c = Canvas(b)
         val list = listOf(0.0, 0.25, 0.5, 0.85, 1.0).map { Sky.Scene(Sky.Body.SUN, it, 0.0) to "clear" } +
             listOf("partly_cloudy", "cloudy", "heavy_rain", "thunder", "fog").map { Sky.Scene(Sky.Body.SUN, 0.4, 0.0) to it } +
             listOf(40.0, 90.0, 135.0, 180.0, 225.0, 270.0, 320.0).map { Sky.Scene(Sky.Body.MOON, it / 360, it) to "clear" } + listOf(Sky.Scene(Sky.Body.STARS, 0.5, 0.0) to "light_rain")
-        list.forEachIndexed { i, (s, w) -> c.drawBitmap(SkyPainter.strip(312f, 40f, 1f, s, w), 20f + (i % 2) * 345, 12f + (i / 2) * 50, null) }
-        listOf("clear", "partly_cloudy", "cloudy", "fog", "light_rain", "rain", "heavy_rain", "thunder", "snow").forEachIndexed { i, w -> c.drawBitmap(SkyPainter.symbol(26f, 2.6f, w, true), 12f + i * 74, 480f, null); c.drawBitmap(SkyPainter.symbol(26f, 2.6f, w, false), 12f + i * 74, 560f, null) }
-        save("skies", Bitmap.createBitmap(b, 0, 0, 700, 640))
+        // The strip has no background, so every body must show on white and on black.
+        for ((side, colors) in listOf(0xFFFFFFFF.toInt() to 0xFF565B66.toInt(), 0xFF0E1014.toInt() to 0xFFA9AFBA.toInt()).withIndex()) {
+            c.drawRect(side * 700f, 0f, side * 700f + 700, 640f, android.graphics.Paint().apply { color = colors.first })
+            val tint = android.graphics.Paint().apply { colorFilter = android.graphics.PorterDuffColorFilter(colors.second, android.graphics.PorterDuff.Mode.SRC_IN) }
+            list.forEachIndexed { i, (s, w) -> val x = side * 700 + 20f + (i % 2) * 345; val y = 12f + (i / 2) * 50; c.drawBitmap(SkyPainter.path(312f, 40f, 1f, s), x, y, tint); c.drawBitmap(SkyPainter.body(312f, 40f, 1f, s, w), x, y, null) }
+            listOf("clear", "partly_cloudy", "cloudy", "fog", "light_rain", "rain", "heavy_rain", "thunder", "snow").forEachIndexed { i, w -> c.drawBitmap(SkyPainter.symbol(26f, 2.6f, w, true), side * 700 + 12f + i * 74, 480f, null); c.drawBitmap(SkyPainter.symbol(26f, 2.6f, w, false), side * 700 + 12f + i * 74, 560f, null) }
+        }
+        save("skies", b)
     }
 
     @Test fun pages() {

@@ -43,6 +43,15 @@ class LogicTest {
         assertEquals("Mumbai", first("Bombay")); assertEquals("ಬೆಂಗಳೂರು", towns.first { it.place.name == "Bengaluru" }.place.label("kn")); assertEquals("Bengaluru", towns.first { it.place.name == "Bengaluru" }.place.label("en"))
     }
 
+    @Test fun `every area belongs to a listed city, and is found by name`() {
+        val cities = towns.filter { it.people >= 100_000 }.associateBy { it.place.name + "|" + it.state }
+        val areas = java.io.File("src/main/assets/areas.tsv").readLines().map { Places.area(it, cities) }
+        assertTrue("${areas.size}", areas.size > 5000); assertTrue(areas.all { (it.place.city + "|" + it.state) in cities })
+        for ((area, city) in listOf("Indiranagar" to "Bengaluru", "Whitefield" to "Bengaluru", "Koramangala" to "Bengaluru", "Bandra" to "Mumbai", "Banjara Hills" to "Hyderabad"))
+            assertTrue(area, areas.any { it.place.name!!.startsWith(area) && it.place.city == city })
+        assertEquals("ಬೆಂಗಳೂರು", areas.first { it.place.city == "Bengaluru" }.place.cityLabel("kn"))
+    }
+
     private val india = java.time.ZoneId.of("Asia/Kolkata")
     private fun day(m: Int, d: Int, y: Int = 2027) = java.time.LocalDate.of(y, m, d)
 

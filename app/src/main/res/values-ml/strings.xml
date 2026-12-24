@@ -7,7 +7,11 @@
     <string name="setup_why">SunStrip-ന് ഒരു സ്ഥലം വേണം. ബട്ടൺ അമർത്തുമ്പോൾ മാത്രമേ നിങ്ങളുടെ ഏകദേശ സ്ഥാനം വായിക്കൂ.</string>
     <string name="use_location">എന്റെ സ്ഥാനം ഉപയോഗിക്കുക</string>
     <string name="finding">നിങ്ങളുടെ സ്ഥലം തിരയുന്നു…</string>
-    <string name="search_place">പട്ടണമോ നഗരമോ തിരയുക</string>
+    <string name="search_place">നഗരമോ പട്ടണമോ പ്രദേശമോ തിരയുക</string>
+    <string name="which_part">%1$s: ഏത് പ്രദേശം?</string>
+    <string name="whole_city">നഗരം മുഴുവൻ</string>
+    <string name="search_area">പ്രദേശം തിരയുക</string>
+    <string name="back">തിരികെ</string>
     <string name="nothing_found">സ്ഥലം കണ്ടില്ല. അടുത്തുള്ള പട്ടണം നോക്കുക.</string>
     <string name="no_location">നിങ്ങളുടെ സ്ഥാനം കണ്ടെത്താനായില്ല. താഴെ നിങ്ങളുടെ പട്ടണം തിരയുക.</string>
     <string name="outside_india">SunStrip ഇപ്പോൾ ഇന്ത്യയിൽ മാത്രമേ പ്രവർത്തിക്കൂ.</string>

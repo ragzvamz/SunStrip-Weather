@@ -48,6 +48,10 @@ object Words {
 
     fun place(c: Context, p: Place) = p.label(language(c)) ?: c.getString(R.string.my_area)
 
+    fun city(c: Context, p: Place) = p.cityLabel(language(c))
+    /** "Area, City", or just the town. */
+    fun full(c: Context, p: Place) = listOfNotNull(place(c, p), city(c, p)).joinToString(", ")
+
     fun condition(c: Context, k: String?): String = when (k) {
         "clear" -> R.string.c_clear; "partly_cloudy" -> R.string.c_partly_cloudy; "cloudy" -> R.string.c_cloudy
         "fog" -> R.string.c_fog; "light_rain" -> R.string.c_light_rain; "rain" -> R.string.c_rain

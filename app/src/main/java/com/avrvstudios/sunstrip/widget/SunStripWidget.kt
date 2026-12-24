@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -126,6 +127,7 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
     val old = Freshness.isOld(store.updatedAt, store.everyMinutes, now)
     val stamp = (if (old) context.getString(R.string.old) + " · " else "") + Words.stamp(context, store.updatedAt)
     val name = Words.place(context, place)
+    val both = listOfNotNull(Words.city(context, place)?.let { "$name, $it" }, name)
 
     val condition: @Composable () -> Unit = { if (plan.condition) pen.Line(Words.condition(context, w.condition), side, Plan.TEXT, pen.ink, FontWeight.Medium) }
     val change: @Composable () -> Unit = { if (plan.second && second != null) pen.Line(second, side, Plan.TEXT, if (rain != null) pen.rain else pen.soft, if (rain != null) FontWeight.Bold else FontWeight.Normal) }
@@ -175,15 +177,23 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
         val scene = Sky.scene(now, place.lat, place.lon)
         val bands = if (panchang != null && scene.body == Sky.Body.SUN) bands(panchang, now, place) else emptyList()
         Column(GlanceModifier.fillMaxWidth()) {
-        Image(
-            ImageProvider(SkyPainter.strip(full, plan.strip.toFloat(), pen.density, scene, w.condition, pen.plain, bands)),
-            Words.sky(context, scene) + ", " + Words.condition(context, w.condition),
-            GlanceModifier.fillMaxWidth().height(plan.strip.dp), ContentScale.FillBounds,
-        )
+        val whole = GlanceModifier.fillMaxWidth().height(plan.strip.dp)
+        Box(whole) {
+            Image(ImageProvider(SkyPainter.path(full, plan.strip.toFloat(), pen.density, scene)), null, whole, ContentScale.FillBounds, ColorFilter.tint(pen.soft))
+            Image(
+                ImageProvider(SkyPainter.body(full, plan.strip.toFloat(), pen.density, scene, w.condition, pen.plain, bands)),
+                Words.sky(context, scene) + ", " + Words.condition(context, w.condition), whole, ContentScale.FillBounds,
+            )
+        }
         Spacer(GlanceModifier.height(4.dp))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val stampSize = fit.size(stamp, if (plan.wide) full * 0.7f else full, Plan.SMALL, old)
-            if (plan.wide) Text(name, GlanceModifier.defaultWeight(), TextStyle(pen.soft, fit.size(name, full - fit.width(stamp, stampSize, old) - 6, Plan.SMALL).sp), maxLines = 1)
+            if (plan.wide) {
+                // "Area, City" where both fit, or else the area alone.
+                val room = full - fit.width(stamp, stampSize, old) - 6
+                val shown = fit.wording(both, room, false)
+                Text(shown, GlanceModifier.defaultWeight(), TextStyle(pen.soft, fit.size(shown, room, Plan.SMALL).sp), maxLines = 1)
+            }
             Text(stamp, style = TextStyle(if (old) pen.ink else pen.soft, stampSize.sp, if (old) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
         }
         }

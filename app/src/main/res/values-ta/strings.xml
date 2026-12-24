@@ -7,7 +7,11 @@
     <string name="setup_why">SunStrip-க்கு ஓர் இடம் தேவை. பொத்தானைத் தட்டும்போது மட்டுமே உங்கள் தோராயமான இருப்பிடத்தைப் படிக்கும்.</string>
     <string name="use_location">என் இருப்பிடத்தைப் பயன்படுத்து</string>
     <string name="finding">உங்கள் இடத்தைத் தேடுகிறது…</string>
-    <string name="search_place">ஊர் அல்லது நகரத்தைத் தேடுங்கள்</string>
+    <string name="search_place">நகரம், ஊர் அல்லது பகுதியைத் தேடுங்கள்</string>
+    <string name="which_part">%1$s: எந்தப் பகுதி?</string>
+    <string name="whole_city">முழு நகரம்</string>
+    <string name="search_area">பகுதியைத் தேடுங்கள்</string>
+    <string name="back">பின்செல்</string>
     <string name="nothing_found">இடம் கிடைக்கவில்லை. அருகிலுள்ள ஊரை முயலுங்கள்.</string>
     <string name="no_location">உங்கள் இருப்பிடம் கிடைக்கவில்லை. கீழே உங்கள் ஊரைத் தேடுங்கள்.</string>
     <string name="outside_india">SunStrip தற்போது இந்தியாவில் மட்டுமே இயங்கும்.</string>

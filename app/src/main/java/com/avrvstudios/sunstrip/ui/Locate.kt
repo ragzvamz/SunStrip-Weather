@@ -58,6 +58,6 @@ object Locate {
     /** Rounded to about 1 km before it is saved. */
     private suspend fun place(context: Context, lat: Double, lon: Double): Place {
         val town = Places.near(context, lat, lon)?.place
-        return Place(town?.name, (lat * 100).roundToInt() / 100.0, (lon * 100).roundToInt() / 100.0, town?.names ?: emptyList())
+        return Place(town?.name, (lat * 100).roundToInt() / 100.0, (lon * 100).roundToInt() / 100.0, town?.names ?: emptyList(), town?.city, town?.cityNames ?: emptyList())
     }
 }

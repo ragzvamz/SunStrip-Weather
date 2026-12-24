@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -24,52 +23,52 @@ object SkyPainter {
     /** A stretch of the Sun's path: a good time, or a bad one. */
     data class Band(val from: Float, val to: Float, val good: Boolean)
 
-    fun strip(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?, plain: Boolean = false, bands: List<Band> = emptyList()): Bitmap {
-        val bmp = Bitmap.createBitmap((w * density).toInt().coerceAtLeast(1), (h * density).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp).apply { scale(density, density) }
-        val box = RectF(0f, 0f, w, h)
-        val round = h * 0.36f
-        val sun = scene.body == Sky.Body.SUN
-        val low = if (sun) (abs(scene.x - 0.5) * 2).let { ((it - 0.6) / 0.4).coerceIn(0.0, 1.0) }.toFloat() else 0f // 1 at the horizon
-        val grey = condition in setOf("cloudy", "fog", "snow") || wet(condition)
-        val sky = when {
-            !sun -> intArrayOf(0xFF0E1433.toInt(), 0xFF2A2F63.toInt())
-            grey -> intArrayOf(0xFF6E86A6.toInt(), 0xFFA9BACD.toInt())
-            else -> intArrayOf(ColorUtils.blendARGB(0xFF3C8DE6.toInt(), 0xFF5A62B8.toInt(), low), ColorUtils.blendARGB(0xFFA6D8FA.toInt(), 0xFFFFB27A.toInt(), low))
-        }
-        if (plain) ColorUtils.blendARGB(sky[0], sky[1], 0.45f).let { sky[0] = it; sky[1] = it } // one flat colour
-        c.clipPath(Path().apply { addRoundRect(box, round, round, Path.Direction.CW) })
-        c.drawRect(box, Paint().apply { shader = LinearGradient(0f, 0f, 0f, h, sky, null, Shader.TileMode.CLAMP) })
-        if (!sun) stars(c, w, h)
+    private fun canvas(w: Float, h: Float, density: Float): Pair<Bitmap, Canvas> {
+        val b = Bitmap.createBitmap((w * density).toInt().coerceAtLeast(1), (h * density).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        return b to Canvas(b).apply { scale(density, density) }
+    }
 
+    private class Track(val w: Float, val h: Float) {
+        val r = h * 0.27f
         // The body stays whole at both edges. Its path is an arc, highest halfway.
-        val r = h * 0.25f
         val margin = r * 1.75f
-        val x = margin + (w - 2 * margin) * scene.x.toFloat()
-        fun y(f: Float) = h * 0.60f - h * 0.19f * sin(Math.PI * f).toFloat()
-        val path = Path()
-        for (i in 0..40) { val f = i / 40f; val px = margin + (w - 2 * margin) * f; if (i == 0) path.moveTo(px, y(f)) else path.lineTo(px, y(f)) }
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 1.4f; strokeCap = Paint.Cap.ROUND; color = 0x73FFFFFF
-        })
+        fun x(f: Float) = margin + (w - 2 * margin) * f
+        fun y(f: Float) = h * 0.61f - h * 0.17f * sin(Math.PI * f).toFloat()
+        fun line(from: Float, to: Float, steps: Int) = Path().apply { for (i in 0..steps) { val f = from + (to - from) * i / steps; if (i == 0) moveTo(x(f), y(f)) else lineTo(x(f), y(f)) } }
+    }
+
+    /**
+     * The path and the stars, in one colour. The strip has no background of its own, so the widget
+     * tints this layer with the style's text colour, which the phone switches between light and dark.
+     */
+    fun path(w: Float, h: Float, density: Float, scene: Sky.Scene): Bitmap {
+        val (bmp, c) = canvas(w, h, density)
+        val t = Track(w, h)
+        if (scene.body != Sky.Body.SUN) stars(c, w, h, if (scene.body == Sky.Body.MOON) t.x(scene.x.toFloat()) else -100f, t.r * 1.6f)
+        c.drawPath(t.line(0f, 1f, 40), Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; strokeCap = Paint.Cap.ROUND; color = 0x8CFFFFFF.toInt() })
+        return bmp
+    }
+
+    /** The Sun or Moon with the weather over it, and the calendar's good and bad times. */
+    fun body(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?, plain: Boolean = false, bands: List<Band> = emptyList()): Bitmap {
+        val (bmp, c) = canvas(w, h, density)
+        val t = Track(w, h)
         // Good times are a solid green line, bad ones a broken red line, so colour is not the only sign.
-        for (b in bands) {
-            val part = Path()
-            for (i in 0..12) { val f = b.from + (b.to - b.from) * i / 12; val px = margin + (w - 2 * margin) * f; if (i == 0) part.moveTo(px, y(f)) else part.lineTo(px, y(f)) }
-            for (edge in listOf(true, false)) c.drawPath(part, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE; strokeWidth = if (edge) 6f else 4f
-                color = if (edge) Color.WHITE else if (b.good) 0xFF14804A.toInt() else 0xFFC62828.toInt()
-                if (!edge && !b.good) pathEffect = DashPathEffect(floatArrayOf(4f, 2.5f), 0f)
-            })
-        }
-        val cy = y(scene.x.toFloat())
+        for (b in bands) for (edge in listOf(true, false)) c.drawPath(t.line(b.from, b.to, 12), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = if (edge) 6f else 4f
+            color = if (edge) Color.WHITE else if (b.good) 0xFF14804A.toInt() else 0xFFC62828.toInt()
+            if (!edge && !b.good) pathEffect = DashPathEffect(floatArrayOf(4f, 2.5f), 0f)
+        })
+        val x = t.x(scene.x.toFloat())
+        val y = t.y(scene.x.toFloat())
+        val low = ((abs(scene.x - 0.5) * 2 - 0.6) / 0.4).coerceIn(0.0, 1.0).toFloat() // 1 at the horizon
         when (scene.body) {
-            Sky.Body.SUN -> sun(c, x, cy, r, low, glow = !plain)
-            Sky.Body.MOON -> moon(c, x, cy, r, scene.phase)
+            Sky.Body.SUN -> sun(c, x, y, t.r, low, glow = !plain)
+            Sky.Body.MOON -> moon(c, x, y, t.r, scene.phase, glow = !plain)
             Sky.Body.STARS -> Unit
         }
-        val shift = if (x > w - r * 3.2f) -r * 0.55f else r * 0.55f
-        weather(c, if (scene.body == Sky.Body.STARS) w / 2 else x + shift, cy + r * 0.45f, r, condition)
+        val shift = if (x > w - t.r * 3.2f) -t.r * 0.55f else t.r * 0.55f
+        weather(c, if (scene.body == Sky.Body.STARS) w / 2 else x + shift, y + t.r * 0.45f, t.r, condition, grey = true)
         return bmp
     }
 
@@ -102,9 +101,10 @@ object SkyPainter {
         })
     }
 
-    private fun moon(c: Canvas, x: Float, y: Float, r: Float, phase: Double, plain: Boolean = false) {
+    private fun moon(c: Canvas, x: Float, y: Float, r: Float, phase: Double, plain: Boolean = false, glow: Boolean = true) {
         if (!plain) {
-            c.drawCircle(x, y, r * 2.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, r * 2.2f, 0x55E6EAFF, 0x00E6EAFF, Shader.TileMode.CLAMP) })
+            if (glow) c.drawCircle(x, y, r * 2.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, r * 2.2f, 0x669AA4E0, 0x009AA4E0, Shader.TileMode.CLAMP) })
+            c.drawCircle(x, y, r + 0.7f, fill(0xFF7E84AD.toInt())) // a rim, so that a full Moon shows on white
             c.drawCircle(x, y, r, fill(0xFF4A5080.toInt())) // the dark part, faintly seen
         }
         // The lit part: half a disc, plus or minus half an oval. Waxing is lit on the right.
@@ -119,16 +119,16 @@ object SkyPainter {
             close()
         }
         c.drawPath(shape, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(x - r * 0.3f, y - r * 0.3f, r * 1.6f, if (plain) 0xFFB9B4F0.toInt() else 0xFFFFFDF2.toInt(), if (plain) 0xFF7C78D8.toInt() else 0xFFD5D6E6.toInt(), Shader.TileMode.CLAMP)
+            shader = RadialGradient(x - r * 0.3f, y - r * 0.3f, r * 1.6f, if (plain) 0xFFB9B4F0.toInt() else 0xFFFFF9E3.toInt(), if (plain) 0xFF7C78D8.toInt() else 0xFFD9D2B8.toInt(), Shader.TileMode.CLAMP)
         })
     }
 
-    private fun stars(c: Canvas, w: Float, h: Float) {
+    private fun stars(c: Canvas, w: Float, h: Float, gap: Float, near: Float) {
         val n = (w / 16).toInt().coerceIn(6, 26)
         for (i in 0 until n) {
-            val a = (i * 0.61803399 + 0.13) % 1.0
-            val b = (i * 0.75487767 + 0.31) % 1.0
-            c.drawCircle((w * a).toFloat(), (h * (0.10 + 0.74 * b)).toFloat(), if (i % 4 == 0) 0.95f else 0.6f, fill(if (i % 3 == 0) 0xE6FFFFFF.toInt() else 0x99FFFFFF.toInt()))
+            val x = (w * ((i * 0.61803399 + 0.13) % 1.0)).toFloat()
+            if (abs(x - gap) < near) continue // none in front of the Moon
+            c.drawCircle(x, (h * (0.10 + 0.74 * ((i * 0.75487767 + 0.31) % 1.0))).toFloat(), if (i % 4 == 0) 1.1f else 0.75f, fill(if (i % 3 == 0) 0xE6FFFFFF.toInt() else 0x99FFFFFF.toInt()))
         }
     }
 
