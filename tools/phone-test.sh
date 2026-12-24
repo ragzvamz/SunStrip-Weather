@@ -62,7 +62,10 @@ for i in $(seq 14); do [ -n "$(find_text 'Widget tap · Updated')" ] && break; a
 # A part of a city can be chosen, first through the city and then by searching for it.
 open_place() { tap '(Measured|Estimate)' 5; for i in $(seq 9); do [ -n "$(find_text '^Change$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^Change$' 3; }
 home; open_place; tap 'Bengaluru' 5; shot 14-areas; check "a city offers its areas" "$(find_text 'Which part of Bengaluru')"
-tap 'Search for an area' 2; adb shell input text Whitefield; sleep 4; shot 15-area-search; adb shell input keyevent BACK; sleep 2; tap '^Whitefield$' 10; shot 16-area-page
+tap 'Search for an area' 2; adb shell input text Whitefield; sleep 4; shot 15-area-search; p=$(ui | python3 -c "
+import sys,re
+b=[re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups() for n in re.findall(r'<node [^>]*>',sys.stdin.read()) if 'text=\"Whitefield\"' in n and 'EditText' not in n]
+b=[[int(i) for i in x] for x in b]; b=[x for x in b if x[1]<1300]; print((b[-1][0]+b[-1][2])//2,(b[-1][1]+b[-1][3])//2) if b else None"); echo "area row at $p"; adb shell input tap $p; sleep 10; shot 16-area-page
 check "the page shows the area" "$(find_text 'Whitefield, Bengaluru')"; home; sleep 3; shot 17-area-widget; check "so does the widget with the area" "$(find_text 'Whitefield')"
 # Settings reach both the page and the widget.
 seek() { for i in $(seq 16); do [ -n "$(find_text "$1")" ] && return; adb shell input swipe 540 900 540 1500 300; sleep 1; done; }

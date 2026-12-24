@@ -29,7 +29,7 @@ object SkyPainter {
     }
 
     private class Track(val w: Float, val h: Float) {
-        val r = h * 0.27f
+        val r = h * 0.24f
         // The body stays whole at both edges. Its path is an arc, highest halfway.
         val margin = r * 1.75f
         fun x(f: Float) = margin + (w - 2 * margin) * f
@@ -63,8 +63,8 @@ object SkyPainter {
         val y = t.y(scene.x.toFloat())
         val low = ((abs(scene.x - 0.5) * 2 - 0.6) / 0.4).coerceIn(0.0, 1.0).toFloat() // 1 at the horizon
         when (scene.body) {
-            Sky.Body.SUN -> sun(c, x, y, t.r, low, glow = !plain)
-            Sky.Body.MOON -> moon(c, x, y, t.r, scene.phase, glow = !plain)
+            Sky.Body.SUN -> sun(c, x, y, t.r, low, if (plain) 0f else minOf(y, h - y))
+            Sky.Body.MOON -> moon(c, x, y, t.r, scene.phase, glow = if (plain) 0f else minOf(y, h - y))
             Sky.Body.STARS -> Unit
         }
         val shift = if (x > w - t.r * 3.2f) -t.r * 0.55f else t.r * 0.55f
@@ -80,16 +80,16 @@ object SkyPainter {
         val alone = condition == "clear" || condition == null
         val x = if (alone) size / 2 else size * 0.40f
         val y = if (alone) size / 2 else size * 0.40f
-        if (alone || condition == "partly_cloudy") { if (day) sun(c, x, y, r, 0f, glow = false) else moon(c, x, y, r * 1.1f, 60.0, plain = true) }
+        if (alone || condition == "partly_cloudy") { if (day) sun(c, x, y, r, 0f, 0f) else moon(c, x, y, r * 1.1f, 60.0, plain = true) }
         weather(c, size * (if (condition == "partly_cloudy") 0.56f else 0.5f), size * (if (condition == "partly_cloudy") 0.60f else 0.48f), r * 1.05f, condition, grey = true)
         return bmp
     }
 
-    private fun sun(c: Canvas, x: Float, y: Float, r: Float, low: Float, glow: Boolean = true) {
+    private fun sun(c: Canvas, x: Float, y: Float, r: Float, low: Float, /** Its reach, which must stay inside the picture. */ glow: Float) {
         val inner = ColorUtils.blendARGB(0xFFFFE680.toInt(), 0xFFFFC46B.toInt(), low)
         val outer = ColorUtils.blendARGB(0xFFFFB62E.toInt(), 0xFFFF7A3C.toInt(), low)
-        if (glow) c.drawCircle(x, y, r * 2.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(x, y, r * 2.6f, intArrayOf(ColorUtils.setAlphaComponent(inner, 190), ColorUtils.setAlphaComponent(inner, 0)), null, Shader.TileMode.CLAMP)
+        if (glow > 0) c.drawCircle(x, y, glow, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(x, y, glow, intArrayOf(ColorUtils.setAlphaComponent(inner, 230), ColorUtils.setAlphaComponent(inner, 0)), null, Shader.TileMode.CLAMP)
         })
         val ray = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = outer; strokeWidth = r * 0.26f; strokeCap = Paint.Cap.ROUND }
         for (i in 0 until 8) {
@@ -101,9 +101,9 @@ object SkyPainter {
         })
     }
 
-    private fun moon(c: Canvas, x: Float, y: Float, r: Float, phase: Double, plain: Boolean = false, glow: Boolean = true) {
+    private fun moon(c: Canvas, x: Float, y: Float, r: Float, phase: Double, plain: Boolean = false, glow: Float = 0f) {
         if (!plain) {
-            if (glow) c.drawCircle(x, y, r * 2.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, r * 2.2f, 0x669AA4E0, 0x009AA4E0, Shader.TileMode.CLAMP) })
+            if (glow > 0) c.drawCircle(x, y, glow, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, glow, 0x669AA4E0, 0x009AA4E0, Shader.TileMode.CLAMP) })
             c.drawCircle(x, y, r + 0.7f, fill(0xFF7E84AD.toInt())) // a rim, so that a full Moon shows on white
             c.drawCircle(x, y, r, fill(0xFF4A5080.toInt())) // the dark part, faintly seen
         }
