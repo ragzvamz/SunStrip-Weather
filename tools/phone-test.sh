@@ -12,6 +12,10 @@ emulator -list-avds
 emulator -avd phone -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -memory 3072 > emulator.log 2>&1 &
 timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "The virtual phone did not start"; tail -20 emulator.log; exit 1; }
 sleep 15
+home() { adb shell input keyevent HOME; sleep 2; [ -n "$(stamp)" ] || { adb shell input swipe 950 1100 150 1100 200; sleep 2; }; }
+near() { python3 -c "
+import sys,datetime as d
+f='%d-%b-%y %I:%M %p'; a,b=[d.datetime.strptime(x.strip(),f) for x in sys.argv[1:3]]; print('yes' if abs((b-a).total_seconds())<=int(sys.argv[3]) else '')" "$1" "$(clock)" "$2" 2>/dev/null; }
 shot() { adb exec-out screencap -p > "phone/phone-$1.png"; }
 ui() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-out cat /sdcard/ui.xml; }
 find_text() { ui | python3 -c "
@@ -49,28 +53,28 @@ check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"
 check "scheduled work is set" "$(adb shell dumpsys jobscheduler | grep -m1 "$APP/androidx.work")"
 sleep 5; tap '(Measured|Estimate)' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
 for i in 1 2 3 4; do adb shell input swipe 540 1700 540 500 400; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
-# The widget itself must show the new time, not only the page.
-for round in 1 2; do
-  adb shell input keyevent HOME; sleep 65; tap '(Measured|Estimate)' 7; adb shell input keyevent HOME; sleep 3
-  echo "widget: $(stamp)   clock: $(clock)"; sleep 12; W=$(stamp); echo "widget: $W   15 seconds later"
-  check "widget shows the refresh made by tap $round" "$(python3 -c "
-import sys,datetime as d
-f='%d-%b-%y %I:%M %p'; a,b=[d.datetime.strptime(x.strip(),f) for x in sys.argv[1:]]; print('yes' if abs((b-a).total_seconds())<=60 else '')" "$W" "$(clock)" 2>/dev/null)"
+# The widget itself must show the new time, not only the page. The second tap comes
+# seconds after the first, while Android still holds the widget in memory.
+second() { adb shell date +%S | tr -d '\r' | sed 's/^0//'; }
+home; sleep 60; while [ "$(second)" -gt 35 ] || [ "$(second)" -lt 25 ]; do sleep 1; done
+for round in "after a pause" "right after another"; do
+  tap '(Measured|Estimate)' 6; home; W=$(stamp); echo "widget: $W   clock: $(clock)"
+  while [ "$round" = "after a pause" ] && [ "$(second)" -gt 10 ]; do sleep 1; done
+  [ "$round" = "after a pause" ] && check "widget shows a tap $round" "$(near "$W" 100)"
 done
+check "widget shows a tap $round" "$([ "$W" = "$(clock)" ] && echo yes)"
 # An hour and a quarter passes with the phone asleep, location off and the app never opened.
 adb shell input keyevent HOME; adb shell am kill $APP; adb shell dumpsys battery unplug; adb shell input keyevent SLEEP; adb shell dumpsys deviceidle force-idle | tail -1
 OLD=$W; NOW=$(adb shell date +%s | tr -d '\r'); adb shell date "@$((NOW + 4500))" > /dev/null; sleep 60
-adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 4
+adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; home
 W=$(stamp); echo "widget: $W   clock: $(clock)   before: $OLD"; shot 11-after-sleep
-check "widget refreshed by itself while the phone slept" "$(python3 -c "
-import sys,datetime as d
-f='%d-%b-%y %I:%M %p'; a,b=[d.datetime.strptime(x.strip(),f) for x in sys.argv[1:]]; print('yes' if abs((b-a).total_seconds())<=180 else '')" "$W" "$(clock)" 2>/dev/null)"
+check "widget refreshed by itself while the phone slept" "$(near "$W" 180)"
 adb logcat -d | grep -iE 'glance|SunStrip|WM-Worker' | grep -v 'I ActivityTaskManager' | tail -40 > phone-glance.txt
-adb shell cmd uimode night yes; adb shell input keyevent HOME; sleep 5; shot 9-dark
+adb shell cmd uimode night yes; sleep 3; home; shot 9-dark
 echo "Restarting"; adb reboot; sleep 10
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 60
 check "alarm is back after a restart, without opening the app" "$(adb shell dumpsys alarm | grep -m1 "$APP")"
-shot 10-restarted
+adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 3; home; shot 10-restarted; check "widget is still there after the restart" "$(stamp)"
 adb logcat -d -b crash > crash.txt; grep -A25 "$APP" crash.txt | head -60
 check "no crash" "$(grep -q "$APP" crash.txt || echo none)"
 adb emu kill > /dev/null 2>&1; exit $FAILED

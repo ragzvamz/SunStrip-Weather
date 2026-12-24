@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +61,9 @@ class SunStripWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
         // Read again each time a redraw is asked for, even while this widget is still in memory.
         val version by Refresher.redraws.collectAsState()
-        Content(version)
+        // key() throws the old drawing away. Passing the number on is not enough: Compose skips
+        // a function whose only changed input is one that it never reads.
+        key(version) { Content() }
     }
 }
 
@@ -70,7 +73,7 @@ class WidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun Content(@Suppress("UNUSED_PARAMETER") version: Int) {
+private fun Content() {
     val context = LocalContext.current
     val store = Store(context)
     val place = store.place
