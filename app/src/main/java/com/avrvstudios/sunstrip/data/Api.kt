@@ -1,5 +1,6 @@
 package com.avrvstudios.sunstrip.data
 
+import android.util.Log
 import com.avrvstudios.sunstrip.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,7 +32,7 @@ object Api {
                 else -> throw Failure(Outcome.SERVER)
             }
         } catch (e: java.net.SocketTimeoutException) { throw Failure(Outcome.SERVER) }
-        catch (e: IOException) { throw Failure(Outcome.OFFLINE) }
+        catch (e: IOException) { Log.w("SunStrip", "No connection: $e"); throw Failure(Outcome.OFFLINE) }
         finally { c.disconnect() }
     }
 }

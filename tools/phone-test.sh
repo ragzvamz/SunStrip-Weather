@@ -67,6 +67,9 @@ check "widget shows a tap $round" "$([ "$W" = "$(clock)" ] && echo yes)"
 adb shell input keyevent HOME; adb shell am kill $APP; adb shell dumpsys battery unplug; adb shell input keyevent SLEEP; adb shell dumpsys deviceidle force-idle | tail -1
 OLD=$W; NOW=$(adb shell date +%s | tr -d '\r'); adb shell date "@$((NOW + 4500))" > /dev/null; sleep 75
 log() { adb shell cat /data/data/$APP/shared_prefs/sunstrip.xml | grep -oE 'name="history">[^<]*' | sed 's/&quot;/"/g' | grep -oE '\[[0-9]+[^]]*\]' | head -4 | tr '\n' ' '; }
+adb logcat -d -s SunStrip | tail -5
+U=$(adb shell pm list packages -U $APP | grep -oE '[0-9]+$'); echo "phone online: $(adb shell ping -c1 -W3 1.1.1.1 | grep -c ' 0% packet loss')   dns: $(adb shell ping -c1 -W3 sunstrip-server.ragzvamz.workers.dev 2>&1 | head -1)"
+adb shell dumpsys netpolicy | grep -E "UID=$U|Restrict|Device idle|Low Power" | head; adb shell dumpsys deviceidle | grep -E 'mState|mForceIdle' | head
 echo "history while still asleep: $(log)   clock $(adb shell date +%s)"
 check "refreshed while still asleep" "$(python3 -c "
 import sys,json; h=json.loads(sys.argv[1].split('] ')[0].rstrip(' ]')+']'); print('yes' if h[2]=='OK' and int(sys.argv[2])-h[0]<120 else '')" "$(log)" "$(adb shell date +%s | tr -d '\r')")"
