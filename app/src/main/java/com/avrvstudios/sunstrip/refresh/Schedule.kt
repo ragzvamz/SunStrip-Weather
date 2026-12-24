@@ -8,7 +8,9 @@ import android.content.Intent
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -52,10 +54,23 @@ object Schedule {
         val store = Store(context)
         val now = Refresher.now()
         val planned = store.updatedAt + store.everyMinutes * 60 + LATE
-        val at = if (lastOneWorked) maxOf(planned, now + 60) else now + RETRY
+        val wanted = if (lastOneWorked) maxOf(planned, now + 60) else now + RETRY
+        // Android may deliver this alarm late by up to 75% of the wait. So wait only 57% of the
+        // time: even the latest delivery is then on time. An early one just sets the next step.
+        val at = now + maxOf(60, ((wanted - now) / 1.75).toLong())
         val alarm = context.getSystemService(AlarmManager::class.java)
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at * 1000, intent(context))
     }
+
+    /** Tries again as soon as there is internet, instead of waiting for the next alarm. */
+    fun whenOnline(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "catch-up", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<RefreshWorker>().setInitialDelay(5, TimeUnit.SECONDS).addTag(CATCH_UP)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+        )
+    }
+    const val CATCH_UP = "catch-up"
 
     private fun intent(context: Context) = PendingIntent.getBroadcast(
         context, 1, Intent(context, AlarmReceiver::class.java).setAction("backup"),
@@ -66,7 +81,7 @@ object Schedule {
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // The alarm or a tap may have been first.
-        if (Schedule.due(applicationContext)) Refresher.refresh(applicationContext, Trigger.AUTO) else Refresher.redraw(applicationContext)
+        if (Schedule.due(applicationContext)) Refresher.refresh(applicationContext, Trigger.AUTO, catchUp = Schedule.CATCH_UP !in tags) else Refresher.redraw(applicationContext)
         return Result.success() // a failure is retried by the alarm, 15 minutes later
     }
 }
@@ -85,8 +100,10 @@ class AlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
+                // Set first, so that the chain goes on even if Android stops the app half way.
+                Schedule.setBackup(app, !Schedule.due(app))
                 if (intent.action != "backup") Schedule.start(app) // after a restart or an update
-                if (Schedule.due(app)) Refresher.refresh(app, Trigger.BACKUP) else { Schedule.setBackup(app, true); Refresher.redraw(app) }
+                if (Schedule.due(app)) Refresher.refresh(app, Trigger.BACKUP) else Refresher.redraw(app)
             } finally { pending.finish() }
         }
     }

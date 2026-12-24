@@ -65,9 +65,13 @@ done
 check "widget shows a tap $round" "$([ "$W" = "$(clock)" ] && echo yes)"
 # An hour and a quarter passes with the phone asleep, location off and the app never opened.
 adb shell input keyevent HOME; adb shell am kill $APP; adb shell dumpsys battery unplug; adb shell input keyevent SLEEP; adb shell dumpsys deviceidle force-idle | tail -1
-OLD=$W; NOW=$(adb shell date +%s | tr -d '\r'); adb shell date "@$((NOW + 4500))" > /dev/null; sleep 60
+OLD=$W; NOW=$(adb shell date +%s | tr -d '\r'); adb shell date "@$((NOW + 4500))" > /dev/null; sleep 75
+log() { adb shell cat /data/data/$APP/shared_prefs/sunstrip.xml | grep -oE 'name="history">[^<]*' | sed 's/&quot;/"/g' | grep -oE '\[[0-9]+[^]]*\]' | head -4 | tr '\n' ' '; }
+echo "history while still asleep: $(log)   clock $(adb shell date +%s)"
+check "refreshed while still asleep" "$(python3 -c "
+import sys,json; h=json.loads(sys.argv[1].split('] ')[0].rstrip(' ]')+']'); print('yes' if h[2]=='OK' and int(sys.argv[2])-h[0]<120 else '')" "$(log)" "$(adb shell date +%s | tr -d '\r')")"
 adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; home
-W=$(stamp); echo "widget: $W   clock: $(clock)   before: $OLD"; shot 11-after-sleep
+sleep 15; W=$(stamp); echo "widget: $W   clock: $(clock)   before: $OLD   history: $(log)"; shot 11-after-sleep
 check "widget refreshed by itself while the phone slept" "$(near "$W" 180)"
 adb logcat -d | grep -iE 'glance|SunStrip|WM-Worker' | grep -v 'I ActivityTaskManager' | tail -40 > phone-glance.txt
 adb shell cmd uimode night yes; sleep 3; home; shot 9-dark

@@ -28,7 +28,7 @@ object Refresher {
 
     /** Returns null if a refresh is already running: repeat taps are ignored. */
     suspend fun refresh(
-        context: Context, trigger: Trigger,
+        context: Context, trigger: Trigger, catchUp: Boolean = true,
         fetch: suspend (Place) -> String = { Api.fetch(it, now()) },
     ): Outcome? {
         if (!lock.tryLock()) return null
@@ -46,6 +46,7 @@ object Refresher {
             } catch (e: Api.Failure) { e.outcome }
             store.log(Attempt(now(), trigger, outcome))
             Schedule.setBackup(context, outcome == Outcome.OK)
+            if (outcome == Outcome.OFFLINE && catchUp) Schedule.whenOnline(context)
             return outcome
         } finally {
             busy.value = false
