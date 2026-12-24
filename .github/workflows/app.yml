@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["app/**", "tools/**", "*.kts", "gradle.properties", ".github/workflows/app.yml"]
+    paths: ["app/**", "tools/phone-test.sh", "*.kts", "gradle.properties", ".github/workflows/app.yml"]
 permissions:
   contents: write # only to replace the "builds" branch
 concurrency: { group: app, cancel-in-progress: true }

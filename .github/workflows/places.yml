@@ -1,0 +1,19 @@
+# Rebuilds the offline place list. Puts it on the "places" branch for review.
+name: Place list
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/places.py", ".github/workflows/places.yml"]
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 tools/places.py | tee report.txt
+          mkdir out && cp places.tsv report.txt out/ && cd out && git init -q -b places && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Place list"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" places
