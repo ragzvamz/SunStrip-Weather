@@ -6,7 +6,6 @@ import com.avrvstudios.sunstrip.widget.Appearance
 import com.avrvstudios.sunstrip.widget.Style
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 /** [names] holds the name in each of [Places.LANGUAGES], empty where none is known. */
 data class Place(val name: String?, val lat: Double, val lon: Double, val names: List<String> = emptyList()) {
@@ -38,9 +37,9 @@ class Store(context: Context) {
     var appearance: Appearance
         get() = Appearance.entries.firstOrNull { it.name == p.getString("appearance", null) } ?: Appearance.SYSTEM
         set(v) = p.edit(commit = true) { putString("appearance", v.name) }
-    /** Follows the phone's region until chosen. */
+    /** Celsius until chosen. Many phones in India are set to US English, so the region is no guide. */
     var fahrenheit: Boolean
-        get() = p.getBoolean("fahrenheit", Locale.getDefault().country in setOf("US", "LR", "BS", "BZ", "KY", "PW"))
+        get() = p.getBoolean("fahrenheit", false)
         set(v) = p.edit(commit = true) { putBoolean("fahrenheit", v) }
     var showPm: Boolean
         get() = p.getBoolean("pm", true)

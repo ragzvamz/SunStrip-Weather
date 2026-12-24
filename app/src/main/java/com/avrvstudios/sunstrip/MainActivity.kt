@@ -15,6 +15,8 @@ import com.avrvstudios.sunstrip.ui.Words
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -31,6 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == TAP) taps.update { it + 1 }
         arrived(intent)
     }
 
@@ -40,6 +43,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        val taps = MutableStateFlow(0)
         const val TAP = "com.avrvstudios.sunstrip.TAP"
         // Outlives the page, so leaving it does not stop a refresh half way.
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

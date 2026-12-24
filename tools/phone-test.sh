@@ -59,6 +59,11 @@ check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"
 check "scheduled work is set" "$(adb shell dumpsys jobscheduler | grep -m1 "$APP/androidx.work")"
 sleep 5; tap '(Measured|Estimate)' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
 for i in $(seq 14); do [ -n "$(find_text 'Widget tap · Updated')" ] && break; adb shell input swipe 540 1700 540 700 300; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
+# Settings reach both the page and the widget.
+seek() { for i in $(seq 16); do [ -n "$(find_text "$1")" ] && return; adb shell input swipe 540 900 540 1500 300; sleep 1; done; }
+seek '^हिन्दी$'; tap '^हिन्दी$' 4; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 700 540 1900 200; done; sleep 2; shot 12-hindi
+check "the page changes to Hindi" "$(find_text 'बेंगलुरु')"; home; sleep 3; shot 13-hindi-widget; check "so does the widget" "$(find_text 'मापा गया|अनुमान')"
+tap 'मापा गया|अनुमान' 5; for i in $(seq 16); do [ -n "$(find_text '^English$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^English$' 4
 # The widget itself must show the new time, not only the page. The second tap comes
 # seconds after the first, while Android still holds the widget in memory.
 second() { adb shell date +%S | tr -d '\r' | sed 's/^0//'; }

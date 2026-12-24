@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -135,7 +137,7 @@ fun Page() {
 private fun edges(): PaddingValues {
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val way = LocalLayoutDirection.current
-    return PaddingValues(safe.calculateStartPadding(way) + 20.dp, safe.calculateTopPadding() + 20.dp, safe.calculateEndPadding(way) + 20.dp, safe.calculateBottomPadding() + 24.dp)
+    return PaddingValues(safe.calculateStartPadding(way) + 20.dp, 20.dp, safe.calculateEndPadding(way) + 20.dp, safe.calculateBottomPadding() + 24.dp)
 }
 
 /** Follows the Appearance setting, and changes as soon as it does. */
@@ -167,7 +169,7 @@ private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) find() else problem = R.string.no_location }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = edges()) {
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = edges()) {
         item(key = "top") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
@@ -223,6 +225,10 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
     val scope = rememberCoroutineScope()
     val busy by Refresher.busy.collectAsState()
     var now by remember { mutableStateOf(Refresher.now()) }
+    // A tap on the widget always lands on the weather, wherever the page was left.
+    val list = rememberLazyListState()
+    val taps by MainActivity.taps.collectAsState()
+    LaunchedEffect(taps) { if (taps > 0) list.scrollToItem(0) }
     LaunchedEffect(version) { while (true) { now = Refresher.now(); delay(30_000) } }
     val weather = remember(version, place) { store.weather }
     val history = remember(version, place) { store.history }
@@ -232,7 +238,7 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
     val score = remember(history, changes) { Freshness.onTime(history.take(49), store.everyMinutes) }
     val panchang = remember(changes, place, now) { if (store.calendar) Panchang.of(now, place.lat, place.lon) else null }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), list, contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { key(changes) { Panel { Now(store, place, weather, now, busy) } } }
         if (panchang != null) item { Panel { Today(panchang) } }
         if (weather != null) {
