@@ -31,10 +31,10 @@ data class Plan(
 
         fun of(w: Int, h: Int, scale: Float, wish: Wish): Plan {
             val wide = w >= 230 * scale.coerceAtMost(1.25f)
-            val pad = if (h < 140) 10 else 14
+            val pad = if (h < 170) 10 else 14
             val text = line(TEXT, scale, wish.leading)
             val small = line(SMALL, scale, wish.leading)
-            val strip = if (h / scale < 120) 20 else if (h < 150) 28 else 40
+            val strip = if (h / scale < 120) 20 else if (h < 170) 28 else 40
             var left = h - 2 * pad - strip - 4 - small
             val row = 2 * small + SYMBOL + 6 // a row of hours or days
             val largest = if (wide && h in 200..260) 38 else 46 // leaves room for the hours
