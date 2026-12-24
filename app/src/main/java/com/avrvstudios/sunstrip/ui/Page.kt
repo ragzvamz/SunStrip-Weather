@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,10 +66,10 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.avrvstudios.sunstrip.MainActivity
 import com.avrvstudios.sunstrip.R
 import com.avrvstudios.sunstrip.data.Attempt
-import com.avrvstudios.sunstrip.data.Cities
 import com.avrvstudios.sunstrip.data.Freshness
 import com.avrvstudios.sunstrip.data.Outcome
 import com.avrvstudios.sunstrip.data.Place
+import com.avrvstudios.sunstrip.data.Places
 import com.avrvstudios.sunstrip.data.Store
 import com.avrvstudios.sunstrip.data.Trigger
 import com.avrvstudios.sunstrip.data.Weather
@@ -77,6 +78,29 @@ import com.avrvstudios.sunstrip.refresh.Schedule
 import com.avrvstudios.sunstrip.sky.Sky
 import com.avrvstudios.sunstrip.widget.SkyPainter
 import com.avrvstudios.sunstrip.widget.WidgetReceiver
+import android.widget.FrameLayout
+import android.widget.RemoteViews
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.glance.ExperimentalGlanceApi
+import androidx.glance.appwidget.compose
+import com.avrvstudios.sunstrip.sky.Panchang
+import com.avrvstudios.sunstrip.widget.Appearance
+import com.avrvstudios.sunstrip.widget.Style
+import com.avrvstudios.sunstrip.widget.SunStripWidget
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -90,7 +114,7 @@ fun Page() {
     val version by Refresher.changes.collectAsState()
     var place by remember { mutableStateOf(store.place) }
     var changing by rememberSaveable { mutableStateOf(false) }
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Night else Day) {
+    MaterialTheme(colorScheme = if (dark()) Night else Day) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val saved = place
             if (saved == null || changing) Setup(
@@ -114,12 +138,22 @@ private fun edges(): PaddingValues {
     return PaddingValues(safe.calculateStartPadding(way) + 20.dp, safe.calculateTopPadding() + 20.dp, safe.calculateEndPadding(way) + 20.dp, safe.calculateBottomPadding() + 24.dp)
 }
 
+/** Follows the Appearance setting, and changes as soon as it does. */
+@Composable
+private fun dark(): Boolean {
+    val version by Refresher.redraws.collectAsState()
+    val look = Store(LocalContext.current).let { remember(version) { it.appearance } }
+    return when (look) { Appearance.SYSTEM -> isSystemInDarkTheme(); Appearance.LIGHT -> false; Appearance.DARK -> true }
+}
+
 @Composable
 private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var finding by remember { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<Int?>(null) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    val towns by produceState(emptyList<Places.Town>(), typed) { value = Places.search(context, typed) }
     fun find() {
         finding = true; problem = null
         scope.launch {
@@ -127,25 +161,30 @@ private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
             finding = false
             when {
                 found == null -> problem = R.string.no_location
-                !Cities.covered(found.lat, found.lon) -> problem = R.string.outside_india
+                !Places.covered(found.lat, found.lon) -> problem = R.string.outside_india
                 else -> onChosen(found)
             }
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) find() else problem = R.string.no_location }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = edges()) {
-        item {
+        item(key = "top") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
                 Text(stringResource(R.string.setup_why), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button({ ask.launch(Locate.PERMISSION) }, Modifier.fillMaxWidth(), enabled = !finding) { Text(stringResource(if (finding) R.string.finding else R.string.use_location)) }
                 if (onCancel != null) OutlinedButton(onCancel, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
                 problem?.let { Text(stringResource(it), fontWeight = FontWeight.Medium) }
-                Title(R.string.or_choose)
+                OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp), label = { Text(stringResource(R.string.search_place)) }, singleLine = true)
+                if (typed.isNotBlank() && towns.isEmpty()) Text(stringResource(R.string.nothing_found))
             }
         }
-        items(Cities.all, key = { it.name!! }) { city ->
-            Text(city.name!!, Modifier.fillMaxWidth().clickable { onChosen(city) }.padding(vertical = 14.dp), fontSize = 17.sp)
+        items(towns) { town ->
+            val name = Words.place(context, town.place)
+            Column(Modifier.fillMaxWidth().clickable { onChosen(town.place) }.padding(vertical = 10.dp)) {
+                Text(name, fontSize = 17.sp)
+                Text(listOfNotNull(town.place.name.takeIf { it != name }, town.state).joinToString(", "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             HorizontalDivider()
         }
     }
@@ -155,28 +194,52 @@ private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
 private fun Title(text: Int) = Text(stringResource(text), Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
 @Composable
+private fun Note(text: String) = Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
 private fun Panel(content: @Composable () -> Unit) = Card(
-    Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (isSystemInDarkTheme()) Color(0xFF1E2344) else Color.White),
+    Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (dark()) Color(0xFF1E2344) else Color.White),
 ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() } }
 
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Choice(title: Int, options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
+    Text(stringResource(title), Modifier.padding(top = 4.dp), fontWeight = FontWeight.Medium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (value, label) -> FilterChip(value == chosen, { if (value != chosen) onChoose(value) }, { Text(label) }) }
+    }
+}
+
+@Composable
+private fun Toggle(title: String, on: Boolean, onChange: (Boolean) -> Unit) =
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).padding(end = 12.dp))
+        Switch(on, null)
+    }
+
 @Composable
 private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val busy by Refresher.busy.collectAsState()
-    var every by remember { mutableStateOf(store.everyMinutes) }
     var now by remember { mutableStateOf(Refresher.now()) }
     LaunchedEffect(version) { while (true) { now = Refresher.now(); delay(30_000) } }
     val weather = remember(version, place) { store.weather }
     val history = remember(version, place) { store.history }
-    val score = Freshness.onTime(history.take(49), every)
+    // Goes up with each changed setting. The store is the only copy of the settings.
+    var changes by remember { mutableIntStateOf(0) }
+    fun set(change: Store.() -> Unit) { store.change(); changes++; scope.launch { Refresher.redraw(context) } }
+    val score = remember(history, changes) { Freshness.onTime(history.take(49), store.everyMinutes) }
+    val panchang = remember(changes, place, now) { if (store.calendar) Panchang.of(now, place.lat, place.lon) else null }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Panel { Now(store, place, weather, now, busy) } }
+        item { key(changes) { Panel { Now(store, place, weather, now, busy) } } }
+        if (panchang != null) item { Panel { Today(panchang) } }
         if (weather != null) {
             item { Title(R.string.next_hours) }
-            item { Panel { Hours(weather, place, now) } }
+            item { key(changes) { Panel { Hours(weather, place, now) } } }
+            item { Title(R.string.next_days) }
+            item { key(changes) { Panel { weather.days.take(7).forEachIndexed { i, d -> DayRow(d, i == 0) } } } }
         }
         if (score.second >= 6 && score.first < score.second * 0.9) item {
             Panel {
@@ -186,23 +249,9 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
             }
         }
         item { Title(R.string.settings) }
-        item {
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.place) + ": " + (place.name ?: stringResource(R.string.my_area)), Modifier.weight(1f))
-                    TextButton(onChange) { Text(stringResource(R.string.change)) }
-                }
-                Text(stringResource(R.string.refresh_every))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(30 to "30 min", 60 to "1 hour", 120 to "2 hours", 360 to "6 hours").forEach { (minutes, label) ->
-                        FilterChip(every == minutes, {
-                            if (every != minutes) { every = minutes; store.everyMinutes = minutes; Schedule.start(context, replace = true); scope.launch { Refresher.redraw(context) } }
-                        }, { Text(label) })
-                    }
-                }
-                OutlinedButton({ scope.launch { GlanceAppWidgetManager(context).requestPinGlanceAppWidget(WidgetReceiver::class.java) } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_widget)) }
-            }
-        }
+        item { Panel { key(changes) { Options(store, place, onChange, ::set) } } }
+        item { Title(R.string.pm_scale) }
+        item { Panel { Scale() } }
         item { Title(R.string.history) }
         item {
             Panel {
@@ -211,37 +260,96 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
                 history.take(48).forEach { Entry(it) }
             }
         }
-        if (weather != null) item {
-            Text(stringResource(R.string.credits) + ": " + weather.credits.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        }
+        item { Note(stringResource(R.string.credits) + ": " + ((weather?.credits ?: emptyList()) + listOf("GeoNames (CC BY 4.0)", "Wikidata")).joinToString(", ")) }
     }
+}
+
+@Composable
+private fun Options(store: Store, place: Place, onPlace: () -> Unit, set: (Store.() -> Unit) -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+    Text(stringResource(R.string.preview), fontWeight = FontWeight.Medium)
+    Preview()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.place) + ": " + Words.place(context, place), Modifier.weight(1f))
+        TextButton(onPlace) { Text(stringResource(R.string.change)) }
+    }
+    Choice(R.string.refresh_every, listOf(30 to R.string.minutes_30, 60 to R.string.hours_1, 120 to R.string.hours_2, 360 to R.string.hours_6).map { it.first to stringResource(it.second) }, store.everyMinutes) {
+        set { everyMinutes = it }; Schedule.start(context, replace = true)
+    }
+    Choice(R.string.style, listOf(Style.GLASS to R.string.s_glass, Style.MATERIAL to R.string.s_material, Style.SOFT to R.string.s_soft, Style.MINIMAL to R.string.s_minimal, Style.FLAT to R.string.s_flat).map { it.first to stringResource(it.second) }, store.style) { set { style = it } }
+    Choice(R.string.appearance, listOf(Appearance.SYSTEM to R.string.system, Appearance.LIGHT to R.string.light, Appearance.DARK to R.string.dark).map { it.first to stringResource(it.second) }, store.appearance) { set { appearance = it } }
+    Choice(R.string.unit, listOf(false to "°C", true to "°F"), store.fahrenheit) { set { fahrenheit = it } }
+    Toggle(stringResource(R.string.show_pm), store.showPm) { set { showPm = it } }
+    Toggle(stringResource(R.string.show_aqi), store.showAqi) { set { showAqi = it } }
+    Toggle(stringResource(R.string.calendar), store.calendar) { set { calendar = it } }
+    // Each language in its own script, so that it can always be found.
+    Choice(R.string.language, listOf("en" to "English", "hi" to "हिन्दी", "te" to "తెలుగు", "kn" to "ಕನ್ನಡ", "ta" to "தமிழ்", "ml" to "മലയാളം"), Words.language(context)) { set { language = it }; activity?.recreate() }
+    OutlinedButton({ scope.launch { GlanceAppWidgetManager(context).requestPinGlanceAppWidget(WidgetReceiver::class.java) } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_widget)) }
+}
+
+/** The widget itself, drawn by the same code as on the Home screen. */
+@OptIn(ExperimentalGlanceApi::class)
+@Composable
+private fun Preview() {
+    val context = LocalContext.current
+    val version by Refresher.redraws.collectAsState()
+    val views by produceState<RemoteViews?>(null, version) { value = runCatching { SunStripWidget().compose(context.applicationContext, size = DpSize(300.dp, 190.dp)) }.getOrNull() }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        AndroidView({ FrameLayout(it) }, Modifier.size(300.dp, 190.dp)) { frame ->
+            views?.let { v -> frame.removeAllViews(); frame.addView(v.apply(context.applicationContext, frame)) }
+        }
+        Box(Modifier.size(300.dp, 190.dp).clickable(enabled = true, onClickLabel = null) {}) // a picture, not a button
+    }
+}
+
+@Composable
+private fun Scale() {
+    val context = LocalContext.current
+    listOf("0–30" to "good", "31–60" to "satisfactory", "61–90" to "moderate", "91–120" to "poor", "121–250" to "very_poor", "250+" to "severe")
+        .zip(listOf(0xFF2E9E5B, 0xFF8CBF3F, 0xFFE8B730, 0xFFEB8A2F, 0xFFD9443A, 0xFF8B1E3F)).forEach { (row, color) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(Color(color)))
+                Text(row.first, Modifier.padding(start = 10.dp).width(80.dp))
+                Text(Words.rating(context, row.second))
+            }
+        }
+    Note("µg/m³ · CPCB")
+    Note(stringResource(R.string.air_note))
+}
+
+@Composable
+private fun Today(p: Panchang.Day) {
+    val c = LocalContext.current
+    p.special?.let { Text(Words.special(c, it), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+    Text(stringResource(R.string.until, Words.lunarDay(c, p.lunarDay), Words.time(c, p.lunarDayEnds)))
+    p.good?.let { Text(stringResource(R.string.abhijit, Words.span(c, it))) }
+    Text(stringResource(R.string.rahu, Words.span(c, p.bad)))
+    Note(stringResource(R.string.calendar_note))
 }
 
 @Composable
 private fun Now(store: Store, place: Place, weather: Weather?, now: Long, busy: Boolean) {
     val context = LocalContext.current
-    Text(place.name ?: stringResource(R.string.my_area), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(Words.place(context, place), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (weather == null) {
         val last = store.history.firstOrNull()?.outcome
         if (!busy && last != null && last != Outcome.OK) Text(Words.outcome(context, last))
     }
     else {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(Words.degrees(weather.temp) + "C", fontSize = 52.sp, fontWeight = FontWeight.Bold)
+            Text(Words.degrees(context, weather.temp, true), fontSize = 52.sp, fontWeight = FontWeight.Bold)
             Text(stringResource(if (weather.measured) R.string.measured else R.string.estimate), Modifier.padding(bottom = 10.dp))
         }
         Text(listOfNotNull(Words.condition(context, weather.condition).ifEmpty { null }, Words.highLow(context, weather)).joinToString("  ·  "))
         Words.rain(context, weather, now).firstOrNull()?.let { Text(it, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
-        weather.air?.let {
-            Text(stringResource(R.string.air_line, String.format(java.util.Locale.ENGLISH, "%.0f", it.pm25), it.aqi, Words.rating(context, it.rating)))
-            Text(stringResource(R.string.air_note), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(
+        weather.air?.takeIf { store.showPm || store.showAqi }?.let { Text(Words.air(context, it, store.showPm, store.showAqi).first()) }
+        Note(
             if (weather.measured && weather.stationKm != null) stringResource(R.string.station_note, weather.stationKm, Words.time(context, weather.readAt)) else stringResource(R.string.estimate_note),
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val old = Freshness.isOld(store.updatedAt, store.everyMinutes, now)
-        Text((if (old) stringResource(R.string.old_data) + " · " else "") + stringResource(R.string.updated, Words.stamp(context, store.updatedAt)), fontWeight = if (old) FontWeight.Bold else FontWeight.Normal)
+        Text((if (old) stringResource(R.string.old) + " · " else "") + stringResource(R.string.updated, Words.stamp(context, store.updatedAt)), fontWeight = if (old) FontWeight.Bold else FontWeight.Normal)
     }
     Button({ MainActivity.refresh(context, Trigger.BUTTON) }, Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(if (busy) R.string.refreshing else R.string.refresh_now)) }
 }
@@ -256,10 +364,23 @@ private fun Hours(weather: Weather, place: Place, now: Long) {
                 Text(Words.hour(context, h.t), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val symbol = remember(h, density) { SkyPainter.symbol(32f, density, h.condition, Sky.isDay(h.t, place.lat, place.lon)).asImageBitmap() }
                 Image(symbol, Words.condition(context, h.condition), Modifier.size(32.dp))
-                Text(Words.degrees(h.temp), fontWeight = FontWeight.Bold)
+                Text(Words.degrees(context, h.temp), fontWeight = FontWeight.Bold)
                 Text(h.chance?.let { "$it%" } ?: "", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
             }
         }
+    }
+}
+
+@Composable
+private fun DayRow(d: Weather.Day, first: Boolean) {
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (first) stringResource(R.string.today) else Words.day(context, d.date), Modifier.width(76.dp), maxLines = 1)
+        Image(remember(d, density) { SkyPainter.symbol(26f, density, d.condition, true).asImageBitmap() }, null, Modifier.size(26.dp))
+        Text(Words.condition(context, d.condition), Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(d.chance?.let { "$it%" } ?: "", Modifier.padding(end = 10.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+        Text(Words.degrees(context, d.high) + "  " + Words.degrees(context, d.low), fontWeight = FontWeight.Medium)
     }
 }
 

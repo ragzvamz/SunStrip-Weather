@@ -6,5 +6,4 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <color name="window">#F3F4FC</color>
-    <color name="glass_edge">#99FFFFFF</color>
 </resources>

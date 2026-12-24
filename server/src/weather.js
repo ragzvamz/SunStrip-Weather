@@ -75,12 +75,16 @@ export function rainLine(wa, met, now, set, rainingNow) {
     const first = next(met.hours).find(h => h.mm >= 0.5);
     if (first) hit = { startsAt: Math.max(first.t, now), chance: null };
   }
-  if (rainingNow) return { expected: true, now: true, startsAt: null, chance: hit?.chance ?? null };
+  if (rainingNow) {
+    // It ends at the first drier hour, but only if the forecast knew about this rain at all.
+    const dry = chances.length && chances[0].chance >= set.rainChance ? chances.find(h => h.chance < set.rainChance) : null;
+    return { expected: true, now: true, startsAt: null, endsAt: dry?.t ?? null, chance: hit?.chance ?? null };
+  }
   return hit ? { expected: true, now: false, ...hit } : { expected: false, now: false, startsAt: null, chance: null };
 }
 
 // ---- Days ----
-function daily(hours, name, offset, now, wa) {
+function daily(hours, name, offset, now, wa, chances) {
   const dayOf = t => Math.floor((t + offset * 60) / 86400), today = dayOf(now), days = new Map();
   for (const h of hours) {
     const k = dayOf(h.span === 6 ? h.t + 3 * HOUR : h.t);
@@ -100,6 +104,7 @@ function daily(hours, name, offset, now, wa) {
     const list = Object.entries(d.seen).sort((a, b) => b[1] - a[1]), rainy = list.filter(([c]) => isWet(c));
     out.push({
       date: new Date(k * 86400000).toISOString().slice(0, 10), high: r1(Math.max(...d.temps)), low: r1(Math.min(...d.temps)),
+      chance: (c => (c.length ? Math.max(...c) : null))((chances ?? []).filter(h => dayOf(h.t) === k && h.t + HOUR > now && h.chance !== null).map(h => h.chance)),
       condition: (d.mm >= 1 && rainy[0]?.[0]) || list[0]?.[0] || name(hours.find(h => dayOf(h.t) === k)),
     });
   }
@@ -122,7 +127,7 @@ export function compose({ place, met, wa, stations, now, offset, set }) {
   else if (use?.rain && !isWet(condition)) condition = "rain";
   else if (use && !use.rain && isWet(condition)) condition = "cloudy";
 
-  const temp = use ? use.temp : guess, days = daily(hours, name, offset, now, isMet ? wa?.body : null);
+  const temp = use ? use.temp : guess, days = daily(hours, name, offset, now, isMet ? wa?.body : null, wa?.body.hours);
   if (days[0]) { days[0].high = Math.max(days[0].high, r1(temp)); days[0].low = Math.min(days[0].low, r1(temp)); }
   const w = wa?.body;
   // WeatherAPI.com counts hours in local time. India is 5 hours 30 minutes ahead, so its

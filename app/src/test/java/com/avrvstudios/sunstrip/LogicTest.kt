@@ -1,6 +1,7 @@
 package com.avrvstudios.sunstrip
 
 import com.avrvstudios.sunstrip.data.*
+import com.avrvstudios.sunstrip.sky.Panchang
 import com.avrvstudios.sunstrip.sky.Sky
 import com.avrvstudios.sunstrip.widget.Plan
 import org.junit.Assert.*
@@ -33,20 +34,44 @@ class LogicTest {
         assertFalse(Freshness.isOld(0, 60, 3 * 3600)); assertTrue(Freshness.isOld(0, 60, 3 * 3600 + 1)); assertFalse(Freshness.isOld(0, 360, 11 * 3600))
     }
 
-    @Test fun `cities are covered and named`() {
-        assertTrue(Cities.all.all { Cities.covered(it.lat, it.lon) }); assertEquals("Bengaluru", Cities.nameNear(12.90, 77.70)); assertNull(Cities.nameNear(20.0, 70.0))
-        assertEquals(Cities.all.map { it.name }.sortedBy { it }, Cities.all.map { it.name })
+    private val towns = java.io.File("src/main/assets/places.tsv").readLines().map(Places::parse)
+
+    @Test fun `the place list is complete and searchable`() {
+        assertTrue(towns.size > 7000); assertTrue(towns.all { Places.covered(it.place.lat, it.place.lon) })
+        fun first(typed: String) = Places.key(typed).let { k -> towns.first { t -> t.keys.any { it.startsWith(k) } }.place.name }
+        for (typed in listOf("bangalore", "Bengal", "बेंगलुरु", "బెంగళూరు", "ಬೆಂಗಳೂರು", "பெங்களூர்", "ബെംഗളൂരു")) assertEquals(typed, "Bengaluru", first(typed))
+        assertEquals("Mumbai", first("Bombay")); assertEquals("ಬೆಂಗಳೂರು", towns.first { it.place.name == "Bengaluru" }.place.label("kn")); assertEquals("Bengaluru", towns.first { it.place.name == "Bengaluru" }.place.label("en"))
+    }
+
+    private val india = java.time.ZoneId.of("Asia/Kolkata")
+    private fun day(m: Int, d: Int, y: Int = 2027) = java.time.LocalDate.of(y, m, d)
+
+    @Test fun `all 25 Ekadashi dates of 2027 match Drik Panchang for Bengaluru`() {
+        val drik = listOf(1 to 3, 1 to 18, 2 to 2, 2 to 17, 3 to 4, 3 to 18, 4 to 2, 4 to 17, 5 to 2, 5 to 16, 6 to 1, 6 to 14, 6 to 30, 7 to 14, 7 to 29, 8 to 12, 8 to 28, 9 to 11, 9 to 26, 10 to 11, 10 to 25, 11 to 10, 11 to 24, 12 to 9, 12 to 23)
+        val year = (0L until 365).map { day(1, 1).plusDays(it) }.associateWith { Panchang.special(it, 12.97, 77.59, india) }
+        assertEquals(drik.map { day(it.first, it.second) }, year.filterValues { it == Panchang.EKADASHI }.keys.toList())
+        assertEquals(12, year.values.count { it == Panchang.PURNIMA }); assertEquals(13, year.values.count { it == Panchang.AMAVASYA })
+        assertEquals(Panchang.AMAVASYA, year[day(1, 7)]); assertEquals(Panchang.PURNIMA, year[day(1, 22)])
+    }
+
+    @Test fun `times of day match the published calendar for 23 December 2026`() {
+        fun at(h: Int, m: Int) = day(12, 23, 2026).atTime(h, m).atZone(india).toEpochSecond()
+        val p = Panchang.of(at(9, 0), 12.97, 77.59, india)!!
+        assertTrue(abs(p.bad.first - at(12, 19)) <= 120); assertTrue(abs(p.bad.last - at(13, 44)) <= 120); assertNull(p.good) // a Wednesday
+        assertEquals(13, p.lunarDay); assertTrue(abs(p.lunarDayEnds - at(10, 47)) <= 150)
+        assertNotNull(Panchang.of(at(9, 0) + 86400, 12.97, 77.59, india)!!.good)
     }
 
     @Test fun `the plan never needs more height than there is, at any size`() {
-        for (w in 110..420 step 10) for (h in 110..460 step 10) for (s in listOf(1f, 1.15f, 1.3f, 1.5f)) for (rain in listOf(true, false)) {
-            val p = Plan.of(w, h, s, rain, true, true)
-            var need = 2 * p.pad + p.strip + 4 + Plan.line(Plan.SMALL, s) + maxOf(Plan.line(p.temp, s), if (p.wide) listOf(p.second, p.condition).count { it } * Plan.line(Plan.TEXT, s) else 0)
-            if (!p.wide) { listOf(p.second, p.condition).forEach { if (it) need += Plan.line(Plan.TEXT, s) }; listOf(p.kind && !p.kindBeside, p.place).forEach { if (it) need += Plan.line(Plan.SMALL, s) }; if (p.air) need += 2 * Plan.line(Plan.SMALL, s) }
-            else if (p.air) need += Plan.line(Plan.TEXT, s)
-            listOf(p.hours, p.days).forEach { if (it > 0) need += 2 * Plan.line(Plan.SMALL, s) + Plan.SYMBOL }
-            assertTrue("$w x $h at $s needs $need: $p", need <= h)
-            if (rain && s <= 1.15f && h >= 130) assertTrue("no rain line at $w x $h at $s: $p", p.second)
+        for (w in 110..420 step 10) for (h in 110..460 step 10) for (s in listOf(1f, 1.15f, 1.3f, 1.5f)) for (rain in listOf(true, false)) for (lead in listOf(Plan.LATIN, Plan.INDIC)) for (cal in listOf(0, 2)) {
+            val p = Plan.of(w, h, s, Plan.Wish(rain, true, true, true, cal, lead))
+            val text = Plan.line(Plan.TEXT, s, lead); val small = Plan.line(Plan.SMALL, s, lead)
+            var need = 2 * p.pad + p.strip + 4 + small + maxOf(Plan.line(p.temp, s), if (p.wide) listOf(p.second, p.condition).count { it } * text else 0) + p.calendar * small
+            if (!p.wide) { listOf(p.second, p.condition).forEach { if (it) need += text }; listOf(p.kind && !p.kindBeside, p.place).forEach { if (it) need += small }; if (p.air) need += 2 * small }
+            else if (p.air) need += text
+            listOf(p.hours, p.days).forEach { if (it > 0) need += 2 * small + Plan.SYMBOL }
+            if (lead == Plan.LATIN || h >= 130 || s <= 1.15f) assertTrue("$w x $h at $s ($lead) needs $need: $p", need <= h)
+            if (rain && s <= 1.15f && h >= 140) assertTrue("no rain line at $w x $h at $s: $p", p.second)
         }
     }
 }

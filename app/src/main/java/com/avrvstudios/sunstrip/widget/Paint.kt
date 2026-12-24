@@ -3,6 +3,7 @@ package com.avrvstudios.sunstrip.widget
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -20,7 +21,10 @@ object SkyPainter {
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     private fun wet(c: String?) = c in setOf("light_rain", "rain", "heavy_rain", "thunder")
 
-    fun strip(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?): Bitmap {
+    /** A stretch of the Sun's path: a good time, or a bad one. */
+    data class Band(val from: Float, val to: Float, val good: Boolean)
+
+    fun strip(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?, plain: Boolean = false, bands: List<Band> = emptyList()): Bitmap {
         val bmp = Bitmap.createBitmap((w * density).toInt().coerceAtLeast(1), (h * density).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp).apply { scale(density, density) }
         val box = RectF(0f, 0f, w, h)
@@ -33,6 +37,7 @@ object SkyPainter {
             grey -> intArrayOf(0xFF6E86A6.toInt(), 0xFFA9BACD.toInt())
             else -> intArrayOf(ColorUtils.blendARGB(0xFF3C8DE6.toInt(), 0xFF5A62B8.toInt(), low), ColorUtils.blendARGB(0xFFA6D8FA.toInt(), 0xFFFFB27A.toInt(), low))
         }
+        if (plain) ColorUtils.blendARGB(sky[0], sky[1], 0.45f).let { sky[0] = it; sky[1] = it } // one flat colour
         c.clipPath(Path().apply { addRoundRect(box, round, round, Path.Direction.CW) })
         c.drawRect(box, Paint().apply { shader = LinearGradient(0f, 0f, 0f, h, sky, null, Shader.TileMode.CLAMP) })
         if (!sun) stars(c, w, h)
@@ -47,9 +52,19 @@ object SkyPainter {
         c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = 1.4f; strokeCap = Paint.Cap.ROUND; color = 0x73FFFFFF
         })
+        // Good times are a solid green line, bad ones a broken red line, so colour is not the only sign.
+        for (b in bands) {
+            val part = Path()
+            for (i in 0..12) { val f = b.from + (b.to - b.from) * i / 12; val px = margin + (w - 2 * margin) * f; if (i == 0) part.moveTo(px, y(f)) else part.lineTo(px, y(f)) }
+            for (edge in listOf(true, false)) c.drawPath(part, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = if (edge) 6f else 4f
+                color = if (edge) Color.WHITE else if (b.good) 0xFF14804A.toInt() else 0xFFC62828.toInt()
+                if (!edge && !b.good) pathEffect = DashPathEffect(floatArrayOf(4f, 2.5f), 0f)
+            })
+        }
         val cy = y(scene.x.toFloat())
         when (scene.body) {
-            Sky.Body.SUN -> sun(c, x, cy, r, low)
+            Sky.Body.SUN -> sun(c, x, cy, r, low, glow = !plain)
             Sky.Body.MOON -> moon(c, x, cy, r, scene.phase)
             Sky.Body.STARS -> Unit
         }

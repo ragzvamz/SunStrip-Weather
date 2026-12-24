@@ -17,7 +17,9 @@ import com.avrvstudios.sunstrip.data.*
 import com.avrvstudios.sunstrip.refresh.Refresher
 import com.avrvstudios.sunstrip.refresh.Schedule
 import com.avrvstudios.sunstrip.sky.Sky
+import com.avrvstudios.sunstrip.widget.Appearance
 import com.avrvstudios.sunstrip.widget.SkyPainter
+import com.avrvstudios.sunstrip.widget.Style
 import com.avrvstudios.sunstrip.widget.SunStripWidget
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -43,7 +45,7 @@ class AppTest {
 
     @Before fun ready() {
         if (!androidx.work.WorkManager.isInitialized()) androidx.work.WorkManager.initialize(context, androidx.work.Configuration.Builder().build())
-        store.place = Cities.all.first { it.name == "Bengaluru" }
+        store.place = Place("Bengaluru", 12.97, 77.59)
     }
 
     private fun save(name: String, b: Bitmap) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -88,6 +90,20 @@ class AppTest {
 
     @Test fun widgetWithLargeText() { RuntimeEnvironment.setFontScale(1.3f); store.saveWeather(sample(now, condition = "thunder"), now); all("large") }
 
+    @Test fun widgetStyles() {
+        store.saveWeather(sample(now), now); store.calendar = true
+        for (s in Style.entries) for (a in listOf(Appearance.LIGHT, Appearance.DARK)) { store.style = s; store.appearance = a; draw("style-$s-$a-340x230", 340, 230); draw("style-$s-$a-165x300", 165, 300) }
+    }
+
+    @Test fun widgetWithCalendar() { store.saveWeather(sample(now), now); store.calendar = true; all("calendar") }
+
+    @Test fun airQualityCanBeHidden() {
+        store.saveWeather(sample(now), now); store.showPm = false
+        assertTrue(draw("aqi-340x230", 340, 230).any { it.text.contains("AQI 53 (India) · Satisfactory") }); store.showAqi = false
+        assertTrue(draw("noair-340x230", 340, 230).none { it.text.contains("AQI") || it.text.contains("PM2.5") })
+        store.fahrenheit = true; assertTrue(draw("f-340x230", 340, 230).any { it.text.toString() == "73°F" })
+    }
+
     @Test fun widgetWithOldData() { store.saveWeather(sample(now - 5 * 3600), now - 5 * 3600); assertTrue(draw("old-340x160", 340, 160).any { it.text.startsWith("Old · ") }) }
 
     @Test fun widgetBeforeSetup() { store.place = null; assertEquals("Tap to choose a place", draw("empty-165x190", 165, 190).single().text.toString()) }
@@ -130,7 +146,7 @@ class AppTest {
     }
 
     @Test fun `weather for a place that was just changed is thrown away`() = runBlocking {
-        Refresher.refresh(context, Trigger.TAP) { store.place = Cities.all.first(); sample(now) }
+        Refresher.refresh(context, Trigger.TAP) { store.place = Place("Delhi", 28.61, 77.21); sample(now) }
         assertNull(store.weather)
     }
 }

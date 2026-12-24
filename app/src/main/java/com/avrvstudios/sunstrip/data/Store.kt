@@ -2,10 +2,16 @@ package com.avrvstudios.sunstrip.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.avrvstudios.sunstrip.widget.Appearance
+import com.avrvstudios.sunstrip.widget.Style
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
-data class Place(val name: String?, val lat: Double, val lon: Double)
+/** [names] holds the name in each of [Places.LANGUAGES], empty where none is known. */
+data class Place(val name: String?, val lat: Double, val lon: Double, val names: List<String> = emptyList()) {
+    fun label(language: String): String? = names.getOrNull(Places.LANGUAGES.indexOf(language))?.ifEmpty { null } ?: name
+}
 
 enum class Trigger { AUTO, BACKUP, TAP, BUTTON, SETUP }
 enum class Outcome { OK, OFFLINE, SERVER, REGION }
@@ -17,14 +23,38 @@ class Store(context: Context) {
 
     var place: Place?
         get() = p.getString("place", null)?.let { JSONObject(it) }
-            ?.let { Place(it.optString("name").ifEmpty { null }, it.getDouble("lat"), it.getDouble("lon")) }
+            ?.let { Place(it.optString("name").ifEmpty { null }, it.getDouble("lat"), it.getDouble("lon"), it.optJSONArray("names")?.let { n -> (0 until n.length()).map(n::getString) } ?: emptyList()) }
         set(v) = p.edit(commit = true) {
-            putString("place", v?.let { JSONObject().put("name", it.name ?: "").put("lat", it.lat).put("lon", it.lon).toString() })
+            putString("place", v?.let { JSONObject().put("name", it.name ?: "").put("lat", it.lat).put("lon", it.lon).put("names", JSONArray(it.names)).toString() })
         }
 
     var everyMinutes: Int
         get() = p.getInt("every", 60)
         set(v) = p.edit(commit = true) { putInt("every", v) }
+
+    var style: Style
+        get() = Style.entries.firstOrNull { it.name == p.getString("style", null) } ?: Style.GLASS
+        set(v) = p.edit(commit = true) { putString("style", v.name) }
+    var appearance: Appearance
+        get() = Appearance.entries.firstOrNull { it.name == p.getString("appearance", null) } ?: Appearance.SYSTEM
+        set(v) = p.edit(commit = true) { putString("appearance", v.name) }
+    /** Follows the phone's region until chosen. */
+    var fahrenheit: Boolean
+        get() = p.getBoolean("fahrenheit", Locale.getDefault().country in setOf("US", "LR", "BS", "BZ", "KY", "PW"))
+        set(v) = p.edit(commit = true) { putBoolean("fahrenheit", v) }
+    var showPm: Boolean
+        get() = p.getBoolean("pm", true)
+        set(v) = p.edit(commit = true) { putBoolean("pm", v) }
+    var showAqi: Boolean
+        get() = p.getBoolean("aqi", true)
+        set(v) = p.edit(commit = true) { putBoolean("aqi", v) }
+    var calendar: Boolean
+        get() = p.getBoolean("calendar", false)
+        set(v) = p.edit(commit = true) { putBoolean("calendar", v) }
+    /** "en", "hi", "te", "kn", "ta" or "ml". Empty follows the phone. */
+    var language: String
+        get() = p.getString("language", "")!!
+        set(v) = p.edit(commit = true) { putString("language", v) }
 
     /** The last good reply. A damaged copy counts as none. */
     val weather: Weather? get() = raw?.let { runCatching { Weather.parse(it) }.getOrNull() }

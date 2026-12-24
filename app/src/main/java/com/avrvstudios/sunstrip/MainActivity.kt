@@ -1,5 +1,6 @@
 package com.avrvstudios.sunstrip
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,12 +11,15 @@ import com.avrvstudios.sunstrip.data.Trigger
 import com.avrvstudios.sunstrip.refresh.Refresher
 import com.avrvstudios.sunstrip.refresh.Schedule
 import com.avrvstudios.sunstrip.ui.Page
+import com.avrvstudios.sunstrip.ui.Words
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Words.local(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -39,7 +43,7 @@ class MainActivity : ComponentActivity() {
         const val TAP = "com.avrvstudios.sunstrip.TAP"
         // Outlives the page, so leaving it does not stop a refresh half way.
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        fun refresh(context: android.content.Context, trigger: Trigger) {
+        fun refresh(context: Context, trigger: Trigger) {
             val app = context.applicationContext
             scope.launch { Refresher.refresh(app, trigger) }
         }

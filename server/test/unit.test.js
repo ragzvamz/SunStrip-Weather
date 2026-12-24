@@ -9,7 +9,7 @@ import { metReply, waReply, metar } from "./fake.js";
 const now = Date.parse("2026-12-24T12:30:00Z") / 1000; // 6 pm in India
 const place = area(12.97, 77.59);
 const build = (o = {}) => compose({ place, now, offset: 330, set: DEFAULTS, stations: {},
-  met: { body: readMet(metReply(now)), fetched: now }, wa: { body: readWa(waReply(now)), fetched: now }, ...o });
+  met: { body: readMet(metReply(now)), fetched: now }, wa: { body: readWa(waReply(now, { peak: 33.3 })), fetched: now }, ...o });
 
 test("a position becomes an area about 11 km wide", () => {
   assert.deepEqual(area(12.9716, 77.5946), { id: "130_776", lat: 13, lon: 77.6 });
@@ -59,6 +59,12 @@ test("rain line: threshold, window, current rain, fallback", () => {
   assert.equal(rainLine(wa(() => 0), null, now, DEFAULTS, true).now, true);
   const met = readMet(metReply(now, { mm: t => (t === h + 5400 ? 2 : 0) }));
   assert.deepEqual(rainLine(null, met, now, DEFAULTS, false), { expected: true, now: false, startsAt: h + 5400, chance: null });
+});
+test("rain that is falling now gets an end time, if the forecast saw it coming", () => {
+  const h = Math.floor(now / 3600) * 3600 - 1800, wa = c => readWa(waReply(now, { chance: c }));
+  assert.equal(rainLine(wa(t => (t < h + 3 * 3600 ? 80 : 10)), null, now, DEFAULTS, true).endsAt, h + 3 * 3600);
+  assert.equal(rainLine(wa(() => 5), null, now, DEFAULTS, true).endsAt, null);
+  assert.deepEqual(build({ wa: { body: wa(() => 35), fetched: now } }).days.slice(0, 4).map(d => d.chance), [35, 35, 35, null]);
 });
 test("what the airport sees overrules the forecast's rain", () => {
   const wet = { body: readMet(metReply(now, { mm: () => 3 })), fetched: now }, dry = [metar("VOBG", 12.95, 77.67, now, 24)];

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="bg_glass" type="drawable">@drawable/bg_glass_day</item>
+    <item name="bg_material" type="drawable">@drawable/bg_material_day</item>
+    <item name="bg_soft" type="drawable">@drawable/bg_soft_day</item>
+    <item name="bg_minimal" type="drawable">@drawable/bg_minimal_day</item>
+    <item name="bg_flat" type="drawable">@drawable/bg_flat_day</item>
+    <color name="material_day">#E6E0F2</color>
+    <color name="material_night">#2B2930</color>
+</resources>

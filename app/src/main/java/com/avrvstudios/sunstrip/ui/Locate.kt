@@ -10,8 +10,8 @@ import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
-import com.avrvstudios.sunstrip.data.Cities
 import com.avrvstudios.sunstrip.data.Place
+import com.avrvstudios.sunstrip.data.Places
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
@@ -43,7 +43,7 @@ object Locate {
                 sources.forEach { source -> launch { ask(context, manager, source)?.let { send(it) } } }
             }.firstOrNull()
         } ?: sources.firstNotNullOfOrNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
-        return found?.let { place(it.latitude, it.longitude) }
+        return found?.let { place(context, it.latitude, it.longitude) }
     }
 
     @SuppressLint("MissingPermission")
@@ -56,5 +56,8 @@ object Locate {
     }.onFailure { if (it is CancellationException) throw it }.getOrNull()
 
     /** Rounded to about 1 km before it is saved. */
-    fun place(lat: Double, lon: Double) = Place(Cities.nameNear(lat, lon), (lat * 100).roundToInt() / 100.0, (lon * 100).roundToInt() / 100.0)
+    private suspend fun place(context: Context, lat: Double, lon: Double): Place {
+        val town = Places.near(context, lat, lon)?.place
+        return Place(town?.name, (lat * 100).roundToInt() / 100.0, (lon * 100).roundToInt() / 100.0, town?.names ?: emptyList())
+    }
 }

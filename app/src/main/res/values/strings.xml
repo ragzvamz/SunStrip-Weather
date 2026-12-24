@@ -1,42 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/strings.py. Change the wording there. -->
 <resources>
-    <string name="app_name">SunStrip Weather</string>
-    <string name="short_name">SunStrip</string>
+    <string name="app_name" translatable="false">SunStrip Weather</string>
+    <string name="short_name" translatable="false">SunStrip</string>
+    <string name="code">en</string>
     <string name="widget_description">Temperature, rain, air quality and a moving Sun and Moon</string>
-
     <string name="setup_title">Where should we show the weather?</string>
-    <string name="setup_why">SunStrip needs one place. It reads your approximate location once and never again.</string>
+    <string name="setup_why">SunStrip needs one place. It reads your approximate location only when you tap the button.</string>
     <string name="use_location">Use my location</string>
     <string name="finding">Finding your place…</string>
-    <string name="or_choose">Or choose a city</string>
-    <string name="no_location">Your location could not be found. Choose the nearest city below.</string>
-    <string name="outside_india">SunStrip works only in India for now. Choose a city below.</string>
+    <string name="search_place">Search for a town or city</string>
+    <string name="nothing_found">No place found. Try a nearby town.</string>
+    <string name="no_location">Your location could not be found. Search for your town below.</string>
+    <string name="outside_india">SunStrip works only in India for now.</string>
     <string name="my_area">My area</string>
-
     <string name="measured">Measured</string>
     <string name="estimate">Estimate</string>
     <string name="station_note">Measured at an airport %1$d km away, %2$s</string>
     <string name="estimate_note">From the forecast. No airport reading is available.</string>
     <string name="high_low">H %1$s  L %2$s</string>
     <string name="rain_now">Raining now</string>
+    <string name="rain_until">Raining, until about %1$s</string>
     <string name="rain_likely">Rain likely around %1$s</string>
     <string name="rain_likely_short">Rain likely ~%1$s</string>
     <string name="rain_soon">Rain likely now</string>
-    <string name="pm25">PM2.5 %1$s · %2$s</string>
+    <string name="aqi_india">AQI %1$d (India)</string>
     <string name="old">Old</string>
-    <string name="old_data">Old data</string>
     <string name="no_data">Tap to load</string>
     <string name="set_place">Tap to choose a place</string>
-
     <string name="refresh_now">Refresh now</string>
     <string name="refreshing">Refreshing…</string>
     <string name="updated">Updated %1$s</string>
     <string name="next_hours">Next 24 hours</string>
+    <string name="next_days">Next 7 days</string>
+    <string name="today">Today</string>
     <string name="settings">Settings</string>
-    <string name="refresh_every">Refresh every</string>
+    <string name="preview">Preview</string>
     <string name="place">Place</string>
     <string name="change">Change</string>
     <string name="cancel">Cancel</string>
+    <string name="refresh_every">Refresh every</string>
+    <string name="minutes_30">30 min</string>
+    <string name="hours_1">1 hour</string>
+    <string name="hours_2">2 hours</string>
+    <string name="hours_6">6 hours</string>
+    <string name="style">Style</string>
+    <string name="s_glass">Glass</string>
+    <string name="s_material">Material</string>
+    <string name="s_soft">Soft</string>
+    <string name="s_minimal">Minimal</string>
+    <string name="s_flat">Flat</string>
+    <string name="appearance">Appearance</string>
+    <string name="system">System</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="unit">Unit</string>
+    <string name="language">Language</string>
+    <string name="show_pm">Show PM2.5</string>
+    <string name="show_aqi">Show AQI</string>
+    <string name="calendar">Hindu calendar</string>
+    <string name="calendar_note">Traditional times, worked out for your place.</string>
+    <string name="until">%1$s, until %2$s</string>
+    <string name="rahu">Rahu Kalam %1$s</string>
+    <string name="abhijit">Abhijit %1$s</string>
+    <string name="shukla">Shukla</string>
+    <string name="krishna">Krishna</string>
+    <string name="ekadashi">Ekadashi</string>
+    <string name="purnima">Purnima</string>
+    <string name="amavasya">Amavasya</string>
     <string name="add_widget">Add the widget to your Home screen</string>
     <string name="battery_title">Refreshes are arriving late</string>
     <string name="battery_text">Open the app’s settings, then Battery, and choose Unrestricted. If your phone has an Autostart setting, allow it too.</string>
@@ -44,20 +75,16 @@
     <string name="history">Refresh history</string>
     <string name="history_empty">Nothing yet</string>
     <string name="history_score">%1$d of the last %2$d refreshes came on time</string>
-    <string name="credits">Weather data</string>
+    <string name="pm_scale">What the PM2.5 number means</string>
+    <string name="credits">Data</string>
     <string name="air_note">AQI is estimated from the latest PM2.5 reading.</string>
-    <string name="air_line">PM2.5 %1$s µg/m³ · AQI %2$d (India) · %3$s</string>
-
     <string name="by_auto">Automatic</string>
     <string name="by_backup">Automatic (backup)</string>
     <string name="by_tap">Widget tap</string>
-    <string name="by_button">Refresh now</string>
     <string name="by_setup">Setting changed</string>
     <string name="ok">Updated</string>
     <string name="fail_offline">No internet</string>
     <string name="fail_server">Server did not answer</string>
-    <string name="fail_region">Place not covered</string>
-
     <string name="c_clear">Clear</string>
     <string name="c_partly_cloudy">Partly cloudy</string>
     <string name="c_cloudy">Cloudy</string>
@@ -67,17 +94,17 @@
     <string name="c_heavy_rain">Heavy rain</string>
     <string name="c_thunder">Thunderstorm</string>
     <string name="c_snow">Snow</string>
-
     <string name="a_good">Good</string>
     <string name="a_satisfactory">Satisfactory</string>
     <string name="a_moderate">Moderate</string>
     <string name="a_poor">Poor</string>
     <string name="a_very_poor">Very poor</string>
     <string name="a_severe">Severe</string>
-
     <string name="sky_sun_early">Sun, early in the day</string>
     <string name="sky_sun_mid">Sun, middle of the day</string>
     <string name="sky_sun_late">Sun, late in the day</string>
     <string name="sky_moon">Moon</string>
     <string name="sky_stars">Night sky, Moon not up</string>
+    <string-array name="days"><item>Mon</item><item>Tue</item><item>Wed</item><item>Thu</item><item>Fri</item><item>Sat</item><item>Sun</item></string-array>
+    <string-array name="tithis"><item>Pratipada</item><item>Dwitiya</item><item>Tritiya</item><item>Chaturthi</item><item>Panchami</item><item>Shashthi</item><item>Saptami</item><item>Ashtami</item><item>Navami</item><item>Dashami</item><item>Ekadashi</item><item>Dwadashi</item><item>Trayodashi</item><item>Chaturdashi</item></string-array>
 </resources>

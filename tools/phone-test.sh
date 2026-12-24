@@ -33,6 +33,12 @@ adb shell settings put global auto_time 0; adb shell settings put global auto_ti
 stamp() { ui | grep -oE '[0-9]{2}-[A-Z][a-z]{2}-[0-9]{2} [0-9]{1,2}:[0-9]{2} [ap]m' | head -1; }
 clock() { adb shell date '+%d-%b-%y_%I:%M_%p' | tr -d '\r' | sed 's/_0/ /;s/_/ /g;s/AM/am/;s/PM/pm/'; }
 adb shell settings put system time_12_24 12; adb shell cmd location set-location-enabled true
+# First every language, style and size, with this phone's own fonts.
+adb install -r app/build/outputs/apk/debug/app-debug.apk | tail -1; adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | tail -1
+adb shell am instrument -w com.avrvstudios.sunstrip.test/androidx.test.runner.AndroidJUnitRunner > languages.txt 2>&1; head -c 9000 languages.txt
+check "nothing is cut in any language, style or size" "$(grep -E '^OK' languages.txt)"
+adb exec-out run-as com.avrvstudios.sunstrip tar -cf - -C files shots 2>/dev/null | tar -xf - -C phone --strip-components=1 2>/dev/null; ls phone | wc -l
+adb uninstall com.avrvstudios.sunstrip.test > /dev/null; adb uninstall com.avrvstudios.sunstrip > /dev/null
 adb install -r "$APK" | tail -1
 adb emu geo fix 77.5946 12.9716 > /dev/null
 adb logcat -c
@@ -45,14 +51,14 @@ if [ -z "$(find_text 'Refresh now')" ]; then echo "NOTE  location was not found 
 shot 4-page; check "live weather arrives" "$(find_text 'Updated [0-9]{2}-')"; ui | grep -oE 'text="[^"]{2,}"' | head -40
 adb shell cmd location set-location-enabled false; sleep 4
 tap '^Close$' 2 # Android's own warning that location is off
-for i in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 1; done
-tap 'Add the widget' 6; shot 5-add; ui | grep -oE 'text="[^"]{2,}"' | tail -8; tap '^(Add to home screen|Add automatically|Add|ADD.*)$' 4
+for i in $(seq 9); do [ -n "$(find_text 'Add the widget')" ] && break; adb shell input swipe 540 1700 540 900 400; sleep 1; done
+shot 4b-settings; tap 'Add the widget' 6; shot 5-add; ui | grep -oE 'text="[^"]{2,}"' | tail -8; tap '^(Add to home screen|Add automatically|Add|ADD.*)$' 4
 adb shell input keyevent HOME; sleep 5; shot 6-home; check "widget is on the Home screen" "$(find_text '(Measured|Estimate)')"
 BEFORE=$(adb shell run-as $APP true 2>/dev/null; adb shell dumpsys alarm | grep -c "$APP")
 check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"
 check "scheduled work is set" "$(adb shell dumpsys jobscheduler | grep -m1 "$APP/androidx.work")"
 sleep 5; tap '(Measured|Estimate)' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
-for i in 1 2 3 4; do adb shell input swipe 540 1700 540 500 400; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
+for i in $(seq 14); do [ -n "$(find_text 'Widget tap · Updated')" ] && break; adb shell input swipe 540 1700 540 700 300; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
 # The widget itself must show the new time, not only the page. The second tap comes
 # seconds after the first, while Android still holds the widget in memory.
 second() { adb shell date +%S | tr -d '\r' | sed 's/^0//'; }

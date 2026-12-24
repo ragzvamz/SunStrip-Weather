@@ -8,9 +8,9 @@ data class Weather(
     val condition: String?, val high: Double?, val low: Double?, val rain: Rain?, val air: Air?,
     val hours: List<Hour>, val days: List<Day>, val forecastAt: Long, val credits: List<String>,
 ) {
-    data class Rain(val now: Boolean, val startsAt: Long?)
+    data class Rain(val now: Boolean, val startsAt: Long?, val endsAt: Long? = null)
     data class Air(val pm25: Double, val aqi: Int, val rating: String)
-    data class Day(val date: String, val high: Double, val low: Double, val condition: String?)
+    data class Day(val date: String, val high: Double, val low: Double, val condition: String?, val chance: Int?)
     data class Hour(val t: Long, val temp: Double, val condition: String?, val chance: Int?)
 
     /** Rain news is dropped once the forecast behind it is 6 hours old. */
@@ -26,7 +26,7 @@ data class Weather(
             val now = j.getJSONObject("now")
             val list = j.getJSONArray("days")
             val days = (0 until list.length()).map { list.getJSONObject(it) }
-                .map { Day(it.getString("date"), it.getDouble("high"), it.getDouble("low"), it.text("condition")) }
+                .map { Day(it.getString("date"), it.getDouble("high"), it.getDouble("low"), it.text("condition"), it.double("chance")?.toInt()) }
             val hours = j.getJSONArray("hours")
             val credits = j.getJSONArray("credits")
             return Weather(
@@ -35,7 +35,7 @@ data class Weather(
                 stationKm = now.obj("station")?.optInt("km"), condition = now.text("condition"),
                 high = days.firstOrNull()?.high, low = days.firstOrNull()?.low, days = days,
                 rain = j.obj("rain")?.takeIf { it.getBoolean("expected") }
-                    ?.let { Rain(it.getBoolean("now"), if (it.isNull("startsAt")) null else it.getLong("startsAt")) },
+                    ?.let { Rain(it.getBoolean("now"), if (it.isNull("startsAt")) null else it.getLong("startsAt"), it.double("endsAt")?.toLong()) },
                 air = j.obj("air")?.let { a -> a.getJSONObject("india").let { Air(a.getDouble("pm25"), it.getInt("value"), it.getString("rating")) } },
                 hours = (0 until hours.length()).map { hours.getJSONObject(it) }.map {
                     Hour(it.getLong("t"), it.getDouble("temp"), it.text("condition"), it.double("chance")?.toInt())
