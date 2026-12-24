@@ -33,7 +33,7 @@ jobs:
           mkdir -p out/screenshots
           cp app/build/shots/*.png phone/*.png out/screenshots/ 2>/dev/null || true
           cp app/build/outputs/apk/beta/app-beta.apk out/sunstrip-test.apk 2>/dev/null || true
-          cp app/build/reports/lint-results-beta.txt test.log build.log phone.log out/ 2>/dev/null || true
+          cp app/build/reports/lint-results-beta.txt test.log build.log phone.log phone-glance.txt out/ 2>/dev/null || true
           python3 - <<'P' > out/failures.txt
           import glob, xml.etree.ElementTree as E
           for f in glob.glob("app/build/test-results/**/*.xml", recursive=True):

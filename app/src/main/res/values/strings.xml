@@ -43,7 +43,7 @@
     <string name="battery_button">Open app settings</string>
     <string name="history">Refresh history</string>
     <string name="history_empty">Nothing yet</string>
-    <string name="history_score">%1$d of the last %2$d gaps were on time</string>
+    <string name="history_score">%1$d of the last %2$d refreshes came on time</string>
     <string name="credits">Weather data</string>
     <string name="air_note">AQI is estimated from the latest PM2.5 reading.</string>
     <string name="air_line">PM2.5 %1$s µg/m³ · AQI %2$d (India) · %3$s</string>

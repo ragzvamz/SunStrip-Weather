@@ -207,7 +207,7 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
         item {
             Panel {
                 if (history.isEmpty()) Text(stringResource(R.string.history_empty))
-                if (score.second > 0) Text(stringResource(R.string.history_score, score.first, score.second), fontWeight = FontWeight.Medium)
+                if (score.second >= 3) Text(stringResource(R.string.history_score, score.first, score.second), fontWeight = FontWeight.Medium)
                 history.take(48).forEach { Entry(it) }
             }
         }

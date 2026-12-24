@@ -24,8 +24,11 @@ for n in re.findall(r'<node [^>]*>',x):
 tap() { p=$(find_text "$1"); [ -n "$p" ] && adb shell input tap $p && sleep "${2:-2}"; }
 check() { if [ -n "$2" ]; then echo "PASS  $1"; else echo "FAIL  $1"; FAILED=1; fi; }
 
+adb root > /dev/null; sleep 3; adb wait-for-device
+adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0; adb shell cmd alarm set-timezone Asia/Kolkata
+stamp() { ui | grep -oE '[0-9]{2}-[A-Z][a-z]{2}-[0-9]{2} [0-9]{1,2}:[0-9]{2} [ap]m' | head -1; }
+clock() { adb shell date '+%d-%b-%y_%I:%M_%p' | tr -d '\r' | sed 's/_0/ /;s/_/ /g;s/AM/am/;s/PM/pm/'; }
 adb shell settings put system time_12_24 12; adb shell cmd location set-location-enabled true
-adb shell service call alarm 3 s16 Asia/Kolkata > /dev/null 2>&1; adb shell setprop persist.sys.timezone Asia/Kolkata
 adb install -r "$APK" | tail -1
 adb emu geo fix 77.5946 12.9716 > /dev/null
 adb logcat -c
@@ -46,6 +49,23 @@ check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"
 check "scheduled work is set" "$(adb shell dumpsys jobscheduler | grep -m1 "$APP/androidx.work")"
 sleep 5; tap '(Measured|Estimate)' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
 for i in 1 2 3 4; do adb shell input swipe 540 1700 540 500 400; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
+# The widget itself must show the new time, not only the page.
+for round in 1 2; do
+  adb shell input keyevent HOME; sleep 65; tap '(Measured|Estimate)' 7; adb shell input keyevent HOME; sleep 3
+  echo "widget: $(stamp)   clock: $(clock)"; sleep 12; W=$(stamp); echo "widget: $W   15 seconds later"
+  check "widget shows the refresh made by tap $round" "$(python3 -c "
+import sys,datetime as d
+f='%d-%b-%y %I:%M %p'; a,b=[d.datetime.strptime(x.strip(),f) for x in sys.argv[1:]]; print('yes' if abs((b-a).total_seconds())<=60 else '')" "$W" "$(clock)" 2>/dev/null)"
+done
+# An hour and a quarter passes with the phone asleep, location off and the app never opened.
+adb shell input keyevent HOME; adb shell am kill $APP; adb shell dumpsys battery unplug; adb shell input keyevent SLEEP; adb shell dumpsys deviceidle force-idle | tail -1
+OLD=$W; NOW=$(adb shell date +%s | tr -d '\r'); adb shell date "@$((NOW + 4500))" > /dev/null; sleep 60
+adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 4
+W=$(stamp); echo "widget: $W   clock: $(clock)   before: $OLD"; shot 11-after-sleep
+check "widget refreshed by itself while the phone slept" "$(python3 -c "
+import sys,datetime as d
+f='%d-%b-%y %I:%M %p'; a,b=[d.datetime.strptime(x.strip(),f) for x in sys.argv[1:]]; print('yes' if abs((b-a).total_seconds())<=180 else '')" "$W" "$(clock)" 2>/dev/null)"
+adb logcat -d | grep -iE 'glance|SunStrip|WM-Worker' | grep -v 'I ActivityTaskManager' | tail -40 > phone-glance.txt
 adb shell cmd uimode night yes; adb shell input keyevent HOME; sleep 5; shot 9-dark
 echo "Restarting"; adb reboot; sleep 10
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 60
