@@ -3,6 +3,7 @@ import { fetchMet, fetchStations, fetchWa } from "./sources.js";
 import { compose, rainLine, tempAt } from "./weather.js";
 import { load, save } from "./store.js";
 import { page, report } from "./report.js";
+import { privacy } from "./privacy.js";
 
 const HOUR = 3600, RETRY = 600, KEEP = 24 * HOUR;
 const clock = () => Math.floor(Date.now() / 1000);
@@ -118,6 +119,7 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname === "/v1/weather") return await weather(url, env, ctx);
+      if (url.pathname === "/privacy") return privacy();
       if (url.pathname === "/health") return await health(env);
       if (url.pathname === "/report" || url.pathname === "/report.json") {
         const days = Math.min(30, Math.max(1, parseInt(url.searchParams.get("days") ?? "7", 10) || 7));

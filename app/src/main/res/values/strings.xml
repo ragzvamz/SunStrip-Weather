@@ -13,6 +13,7 @@
     <string name="which_part">Which part of %1$s?</string>
     <string name="whole_city">Whole city</string>
     <string name="search_area">Search for an area</string>
+    <string name="privacy_policy">Privacy policy</string>
     <string name="back">Back</string>
     <string name="nothing_found">No place found. Try a nearby town.</string>
     <string name="no_location">Your location could not be found. Search for your town below.</string>

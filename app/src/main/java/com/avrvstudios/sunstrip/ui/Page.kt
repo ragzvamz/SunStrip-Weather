@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import com.avrvstudios.sunstrip.BuildConfig
 import com.avrvstudios.sunstrip.MainActivity
 import com.avrvstudios.sunstrip.R
 import com.avrvstudios.sunstrip.data.Attempt
@@ -303,6 +304,7 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
             }
         }
         item { Note(stringResource(R.string.credits) + ": " + ((weather?.credits ?: emptyList()) + listOf("GeoNames (CC BY 4.0)", "Wikidata", "© OpenStreetMap contributors (ODbL)")).joinToString(", ")) }
+        item { TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SERVER + "/privacy"))) } }) { Text(stringResource(R.string.privacy_policy)) } } // nothing happens on a phone without a browser
     }
 }
 

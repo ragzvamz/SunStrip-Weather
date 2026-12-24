@@ -38,6 +38,7 @@ Never paste a token or key into a chat, a file or an issue.
 | Address | Shows |
 | --- | --- |
 | `/report` | Accuracy for the last 7 days, by city |
+| `/privacy` | The privacy policy that Google Play and the app link to |
 | `/health` | Whether the 10-minute task and the sources work |
 | `/v1/weather?lat=12.97&lon=77.59` | The reply that the widget reads |
 

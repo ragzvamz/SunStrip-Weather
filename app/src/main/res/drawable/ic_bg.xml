@@ -1,1 +1,6 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:angle="270" android:startColor="#3D7BE8" android:endColor="#7A5BD6" /></shape>
+<!-- Written by tools/icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+<group android:translateX="128" android:translateY="128">
+<path android:pathData="M-128 -128 H640 V640 H-128 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="80" android:endX="470" android:endY="330"><item android:offset="0" android:color="#4AA3FF" /><item android:offset="0.5" android:color="#6F63E3" /><item android:offset="1" android:color="#1B1F52" /></gradient></aapt:attr></path>
+</group>
+</vector>

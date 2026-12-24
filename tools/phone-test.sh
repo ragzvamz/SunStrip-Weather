@@ -71,6 +71,8 @@ check "the page shows the area" "$(find_text 'Whitefield, Bengaluru')"; home; sl
 tap '(Measured|Estimate)' 5; for i in $(seq 16); do [ -n "$(find_text '^हिन्दी$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^हिन्दी$' 4; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 700 540 1900 200; done; sleep 2; shot 12-hindi
 check "the page changes to Hindi" "$(find_text 'अगले 24 घंटे')"; home; sleep 3; shot 13-hindi-widget; check "so does the widget" "$(find_text 'मापा गया|अनुमान')"
 tap 'मापा गया|अनुमान' 5; for i in $(seq 16); do [ -n "$(find_text '^English$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^English$' 4
+for i in $(seq 24); do [ -n "$(find_text '^Privacy policy$')" ] && break; adb shell input swipe 540 1900 540 500 200; sleep 1; done; shot 18-policy-link; check "the page links the privacy policy" "$(find_text '^Privacy policy$')"
+tap '^Privacy policy$' 6; shot 19-policy; check "the link opens a browser" "$(adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -v $APP)"
 # The widget itself must show the new time, not only the page. The second tap comes
 # seconds after the first, while Android still holds the widget in memory.
 second() { adb shell date +%S | tr -d '\r' | sed 's/^0//'; }

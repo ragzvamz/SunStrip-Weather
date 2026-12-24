@@ -103,3 +103,6 @@ test("without a contact address MET Norway is never called", async () => {
   const [m] = await start({ CONTACT: "", WEATHERAPI_KEY: KEY });
   const r = await m.dispatchFetch("http://x/v1/weather?lat=13&lon=77.6"); assert.equal((await r.json()).forecast.source, "weatherapi"); assert.equal(hits("api.met.no"), 0); await m.dispose();
 });
+test("the privacy policy opens without data or a key", async () => {
+  const p = await ask("/privacy"); assert.equal(p.status, 200); assert.match(p.text, /privacy policy/); assert.match(p.text, /mailto:[^"@]+@[^"]+"/); assert.match(p.text, /AVRV Studios/);
+});

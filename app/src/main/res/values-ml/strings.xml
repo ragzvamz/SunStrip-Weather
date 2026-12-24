@@ -11,6 +11,7 @@
     <string name="which_part">%1$s: ഏത് പ്രദേശം?</string>
     <string name="whole_city">നഗരം മുഴുവൻ</string>
     <string name="search_area">പ്രദേശം തിരയുക</string>
+    <string name="privacy_policy">സ്വകാര്യതാ നയം</string>
     <string name="back">തിരികെ</string>
     <string name="nothing_found">സ്ഥലം കണ്ടില്ല. അടുത്തുള്ള പട്ടണം നോക്കുക.</string>
     <string name="no_location">നിങ്ങളുടെ സ്ഥാനം കണ്ടെത്താനായില്ല. താഴെ നിങ്ങളുടെ പട്ടണം തിരയുക.</string>

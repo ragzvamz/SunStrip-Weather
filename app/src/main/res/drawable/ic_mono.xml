@@ -1,0 +1,9 @@
+<!-- Written by tools/icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+<group android:translateX="128" android:translateY="128">
+<path android:pathData="M84 356 Q256 94 428 356" android:strokeColor="#80FFFFFF" android:strokeWidth="16" android:strokeLineCap="round" />
+<path android:pathData="M243.8 264.1 L264.9 264.1 M219.9 322.0 L234.8 336.9 M162.0 346.0 L162.0 367.0 M104.1 322.0 L89.2 336.9 M80.2 264.1 L59.1 264.1 M104.1 206.3 L89.2 191.4 M162.0 182.3 L162.0 161.2 M219.9 206.3 L234.8 191.4 " android:strokeColor="#FFFFFFFF" android:strokeWidth="13" android:strokeLineCap="round" />
+<path android:pathData="M100.0 264.1 a62.0 62.0 0 1 0 124.0 0 a62.0 62.0 0 1 0 -124.0 0 Z" android:fillColor="#FFFFFFFF" />
+<path android:pathData="M376.1 221.5 A58 58 0 1 0 410.4 315.9 A52.2 52.2 0 0 1 376.1 221.5 Z" android:fillColor="#FFFFFFFF" />
+</group>
+</vector>

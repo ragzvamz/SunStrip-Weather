@@ -11,6 +11,7 @@
     <string name="which_part">%1$s का कौन सा इलाका?</string>
     <string name="whole_city">पूरा शहर</string>
     <string name="search_area">इलाका खोजें</string>
+    <string name="privacy_policy">निजता नीति</string>
     <string name="back">वापस</string>
     <string name="nothing_found">कोई जगह नहीं मिली। पास का शहर खोजें।</string>
     <string name="no_location">आपका स्थान नहीं मिला। नीचे अपना शहर खोजें।</string>
