@@ -1,0 +1,100 @@
+yes: standard output: Broken pipe
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
+phone
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+Success
+Success
+
+com.avrvstudios.sunstrip.LanguageTest:.
+
+Time: 398.527
+
+OK (1 test)
+
+
+PASS  nothing is cut in any language, style or size
+168
+Success
+TotalTime: 2475
+PASS  setup screen opens
+PASS  live weather arrives
+text="Shanthala Nagar, Bengaluru"
+text="21°C"
+text="Measured"
+text="Partly cloudy  ·  H 27° L 15°"
+text="PM2.5 33 µg/m³ · AQI 56 (India) · Satisfactory"
+text="Measured at an airport 9 km away, 9:00 pm"
+text="Updated 24-Dec-26 9:36 pm"
+text="Refresh now"
+text="Next 24 hours"
+text="9 pm"
+text="22°"
+text="8%"
+text="10 pm"
+text="21°"
+text="11%"
+text="11 pm"
+text="20°"
+text="11%"
+text="12 am"
+text="19°"
+text="14%"
+text="1 am"
+text="18°"
+text="14%"
+text="2 am"
+text="18°"
+text="14%"
+text="Next 7 days"
+text="Today"
+text="Partly cloudy"
+text="11%"
+text="27°  15°"
+text="Fri"
+text="Clear"
+text="21%"
+text="29°  16°"
+text="Sat"
+text="Partly cloudy"
+text="22%"
+text="29°  17°"
+text="SunStrip Weather"
+text="Touch &amp; hold the widget to move it around the home screen"
+text="SunStrip Weather"
+text="4 × 2"
+text="Temperature, rain, air quality and a moving Sun and Moon"
+text="Cancel"
+text="Add to home screen"
+PASS  widget is on the Home screen
+PASS  backup alarm is set
+PASS  scheduled work is set
+PASS  a tap opens the page
+PASS  the tap refreshed, with location off
+PASS  a city offers its areas
+area row at 156 867
+PASS  the page shows the area
+PASS  so does the widget with the area
+PASS  the page changes to Hindi
+PASS  so does the widget
+PASS  the page links the privacy policy
+PASS  the link opens a browser
+widget: 24-Dec-26 9:42 pm   clock: 24-Dec-26 9:42 pm
+PASS  widget shows a tap after a pause
+widget: 24-Dec-26 9:43 pm   clock: 24-Dec-26 9:43 pm
+PASS  widget shows a tap right after another
+screen off: [1798133304,"BACKUP","OK"] [1798128782,"TAP","OK"] [1798128750,"TAP","OK"] [1798128600,"TAP","OK"] 
+PASS  refreshed by itself with the screen off
+widget: 24-Dec-26 10:58 pm   clock: 24-Dec-26 10:59 pm
+PASS  widget shows it
+Now forced in to deep idle mode
+deep sleep: [1798137883,"BACKUP","OFFLINE"] [1798133304,"BACKUP","OK"] [1798128782,"TAP","OK"] [1798128750,"TAP","OK"] 
+caught up after about 5 seconds: [1798137947,"AUTO","OK"] [1798137883,"BACKUP","OFFLINE"] [1798133304,"BACKUP","OK"] [1798128782,"TAP","OK"] 
+PASS  caught up soon after deep sleep
+widget: 25-Dec-26 12:15 am   clock: 25-Dec-26 12:16 am
+PASS  widget shows that too
+Night mode: yes
+Restarting
+PASS  alarm is back after a restart, without opening the app
+PASS  widget is still there after the restart
+PASS  no crash
