@@ -60,6 +60,7 @@
     <string name="calendar_note">ನಿಮ್ಮ ಸ್ಥಳಕ್ಕೆ ಲೆಕ್ಕಹಾಕಿದ ಸಾಂಪ್ರದಾಯಿಕ ಸಮಯಗಳು.</string>
     <string name="until">%1$s, %2$s ವರೆಗೆ</string>
     <string name="rahu">ರಾಹುಕಾಲ %1$s</string>
+    <string name="rahu_short">ರಾಹು %1$s</string>
     <string name="abhijit">ಅಭಿಜಿತ್ %1$s</string>
     <string name="shukla">ಶುಕ್ಲ</string>
     <string name="krishna">ಕೃಷ್ಣ</string>

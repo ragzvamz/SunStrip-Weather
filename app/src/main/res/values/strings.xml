@@ -62,6 +62,7 @@
     <string name="calendar_note">Traditional times, worked out for your place.</string>
     <string name="until">%1$s, until %2$s</string>
     <string name="rahu">Rahu Kalam %1$s</string>
+    <string name="rahu_short">Rahu %1$s</string>
     <string name="abhijit">Abhijit %1$s</string>
     <string name="shukla">Shukla</string>
     <string name="krishna">Krishna</string>

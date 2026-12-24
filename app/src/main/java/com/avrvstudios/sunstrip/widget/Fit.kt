@@ -25,6 +25,7 @@ class Fit(context: Context) {
         return s
     }
 
-    /** The first wording that fits without shrinking below 12, or else the last one. */
-    fun wording(options: List<String>, room: Float, heavy: Boolean) = options.firstOrNull { width(it, 12f, heavy) <= room } ?: options.last()
+    /** The first wording that fits at a comfortable size, or else at a small one, or else the last. */
+    fun wording(options: List<String>, room: Float, heavy: Boolean) =
+        options.firstOrNull { width(it, 12f, heavy) <= room } ?: options.firstOrNull { width(it, 10f, heavy) <= room } ?: options.last()
 }

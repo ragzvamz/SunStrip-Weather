@@ -60,6 +60,7 @@
     <string name="calendar_note">आपकी जगह के लिए निकाले गए पारंपरिक समय।</string>
     <string name="until">%1$s, %2$s तक</string>
     <string name="rahu">राहु काल %1$s</string>
+    <string name="rahu_short">राहु %1$s</string>
     <string name="abhijit">अभिजीत %1$s</string>
     <string name="shukla">शुक्ल</string>
     <string name="krishna">कृष्ण</string>

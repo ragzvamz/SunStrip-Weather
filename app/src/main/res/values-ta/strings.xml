@@ -60,6 +60,7 @@
     <string name="calendar_note">உங்கள் இடத்துக்குக் கணக்கிட்ட பாரம்பரிய நேரங்கள்.</string>
     <string name="until">%1$s, %2$s வரை</string>
     <string name="rahu">ராகு காலம் %1$s</string>
+    <string name="rahu_short">ராகு %1$s</string>
     <string name="abhijit">அபிஜித் %1$s</string>
     <string name="shukla">வளர்பிறை</string>
     <string name="krishna">தேய்பிறை</string>

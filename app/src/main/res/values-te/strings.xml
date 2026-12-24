@@ -60,6 +60,7 @@
     <string name="calendar_note">మీ ప్రదేశానికి లెక్కించిన సంప్రదాయ సమయాలు.</string>
     <string name="until">%1$s, %2$s వరకు</string>
     <string name="rahu">రాహుకాలం %1$s</string>
+    <string name="rahu_short">రాహు %1$s</string>
     <string name="abhijit">అభిజిత్ %1$s</string>
     <string name="shukla">శుక్ల</string>
     <string name="krishna">కృష్ణ</string>

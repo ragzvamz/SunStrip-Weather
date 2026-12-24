@@ -202,16 +202,18 @@ private fun Calendar(pen: Pen, p: Panchang.Day?, lines: Int, room: Float, wide: 
     if (p == null || lines == 0) return
     val c = pen.context
     val bad = c.getString(R.string.rahu, Words.span(c, p.bad))
+    val brief = c.getString(R.string.rahu_short, Words.span(c, p.bad))
     val good = p.good?.let { c.getString(R.string.abhijit, Words.span(c, it)) }
     val day = c.getString(R.string.until, Words.lunarDay(c, p.lunarDay), Words.time(c, p.lunarDayEnds))
     val special = p.special?.let { Words.special(c, it) }
     if (lines == 1) {
         // One line: a special day if there is one, always with Rahu Kalam.
-        pen.Line(pen.fit.wording(listOfNotNull(if (special != null) "$special · $bad" else "$day · $bad", bad.takeIf { special == null }), room, false), room, Plan.SMALL, pen.ink, if (special != null) FontWeight.Medium else FontWeight.Normal)
+        val options = if (special != null) listOf("$special · $bad", "$special · $brief", special) else listOf("$day · $bad", bad, brief)
+        pen.Line(pen.fit.wording(options, room, special != null), room, Plan.SMALL, pen.ink, if (special != null) FontWeight.Medium else FontWeight.Normal)
         return
     }
     pen.Line(special ?: day, room, if (special != null) Plan.TEXT - 1 else Plan.SMALL, pen.ink, if (special != null) FontWeight.Bold else FontWeight.Normal)
-    pen.Line(if (wide && good != null) "$good · $bad" else bad, room, Plan.SMALL, pen.soft)
+    pen.Line(pen.fit.wording(listOfNotNull(if (wide && good != null) "$good · $bad" else null, if (wide && good != null) "$good · $brief" else null, bad, brief), room, false), room, Plan.SMALL, pen.soft)
 }
 
 private class Cell(val head: String, val condition: String?, val day: Boolean, val foot: String)
