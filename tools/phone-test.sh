@@ -68,8 +68,7 @@ b=[re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups() for n in re.
 b=[[int(i) for i in x] for x in b]; b=[x for x in b if x[1]<1300]; print((b[-1][0]+b[-1][2])//2,(b[-1][1]+b[-1][3])//2) if b else None"); echo "area row at $p"; adb shell input tap $p; sleep 10; shot 16-area-page
 check "the page shows the area" "$(find_text 'Whitefield, Bengaluru')"; home; sleep 3; shot 17-area-widget; check "so does the widget with the area" "$(find_text 'Whitefield')"
 # Settings reach both the page and the widget.
-seek() { for i in $(seq 16); do [ -n "$(find_text "$1")" ] && return; adb shell input swipe 540 900 540 1500 300; sleep 1; done; }
-seek '^हिन्दी$'; tap '^हिन्दी$' 4; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 700 540 1900 200; done; sleep 2; shot 12-hindi
+tap '(Measured|Estimate)' 5; for i in $(seq 16); do [ -n "$(find_text '^हिन्दी$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^हिन्दी$' 4; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 700 540 1900 200; done; sleep 2; shot 12-hindi
 check "the page changes to Hindi" "$(find_text 'अगले 24 घंटे')"; home; sleep 3; shot 13-hindi-widget; check "so does the widget" "$(find_text 'मापा गया|अनुमान')"
 tap 'मापा गया|अनुमान' 5; for i in $(seq 16); do [ -n "$(find_text '^English$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^English$' 4
 # The widget itself must show the new time, not only the page. The second tap comes
