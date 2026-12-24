@@ -11,7 +11,7 @@ for line in open("app/src/main/assets/places.tsv", encoding="utf-8"):
 reach = lambda p: 32 if p >= 4e6 else 24 if p >= 1.5e6 else 16 if p >= 5e5 else 10  # km
 def km(a, b): return math.hypot((a["lat"] - b["lat"]) * 111.2, (a["lon"] - b["lon"]) * 111.2 * math.cos(math.radians(a["lat"])))
 # Suburbs that GeoNames lists as cities of their own belong to the large city around them.
-heads = [c for c in cities if not any(o["pop"] >= 4 * c["pop"] and km(c, o) < reach(o["pop"]) for o in cities)]
+heads = [c for c in cities if c["pop"] >= 1e6 or not any(o["pop"] >= 4 * c["pop"] and km(c, o) < reach(o["pop"]) for o in cities)]
 def middle(g):  # a point, or the middle of a drawn outline
     c = g["coordinates"]
     while isinstance(c[0], list) and isinstance(c[0][0], list): c = c[0]

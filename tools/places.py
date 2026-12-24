@@ -60,6 +60,8 @@ for i in ids:
     if key in seen and abs(seen[key]["lat"] - p["lat"]) < 0.3 and abs(seen[key]["lon"] - p["lon"]) < 0.3: seen[key]["l"] = {**p["l"], **seen[key]["l"]}; del places[i]
     else: seen[key] = p
 plain = lambda s: "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
+# Sizes that GeoNames has badly wrong: small places given the people of a whole district.
+for p in places.values(): p["pop"] = min(p["pop"], {'Rasapudipalem': 5000, 'Kallakurichi': 52508, 'Hanjishart': 1000, 'Kanayannur': 1000, 'Nowrangapur': 29960, 'Gundupalaiyam': 5000}.get(plain(p["name"]), 10**9))
 out = []
 for p in sorted(places.values(), key=lambda p: -p["pop"]):
     name = plain(p["name"]); also = sorted(a for a in p["also"] | {p["ascii"]} if a.lower() != name.lower())[:8]
