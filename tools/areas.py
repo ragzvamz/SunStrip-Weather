@@ -31,6 +31,7 @@ for e in sorted(items, key=lambda e: RANK[e["tags"]["place"]]):
     name = t.get("name:en") or t["name"]
     if not plain(name).isascii(): continue
     name = " ".join(plain(name).split())[:40]
+    if re.fullmatch(r"(?i)\d+(st|nd|rd|th)? *(a|b|c|d)? *(block|phase|stage|cross|main|lane|street|road|ward)|(block|phase|stage|ward)[ -]*(\d+|[a-z])", name): continue  # could be anywhere
     if len(name) < 3 or name.isdigit() or not re.search("[A-Za-z]{3}", name): continue
     near = [(km(h, p) / reach(h["pop"]), h) for h in heads if abs(h["lat"] - p["lat"]) < .3 and abs(h["lon"] - p["lon"]) < .4 and km(h, p) <= reach(h["pop"])]
     if not near: continue
@@ -40,9 +41,15 @@ for e in sorted(items, key=lambda e: RANK[e["tags"]["place"]]):
     if any(km(p, q) < 3 for q in grid.get(k, [])): continue  # the same area drawn twice
     grid.setdefault(k, []).append(p)
     names = [v if (v := t.get("name:" + l, "").strip()) and re.fullmatch(f"[{SCRIPT[l]}\u200c\u200d .()0-9-]+", v) else "" for l in LANG]
-    out.append((h, name, names, p))
-out.sort(key=lambda x: (-x[0]["pop"], x[0]["name"], x[1]))
-open("areas.tsv", "w", encoding="utf-8").write("".join("\t".join([n, *l, h["name"], h["state"], f'{p["lat"]:.3f}', f'{p["lon"]:.3f}']) + "\n" for h, n, l, p in out))
-print(len(out), "areas in", len({id(h) for h, *_ in out}), "of", len(heads), "cities")
+    out.append([h, name, names, p, RANK[t["place"]]])
+# A name used twice in one city gets the nearest well-known area after it.
 from collections import Counter
+uses = Counter((id(h), n.lower()) for h, n, *_ in out)
+known = [x for x in out if x[4] <= 3 and uses[(id(x[0]), x[1].lower())] == 1]
+for x in [x for x in out if uses[(id(x[0]), x[1].lower())] > 1]:
+    near = min((k for k in known if k[0] is x[0]), key=lambda k: km(k[3], x[3]), default=None)
+    if near: x[2] = [f"{a} ({b})" if a and b else "" for a, b in zip(x[2], near[2])]; x[1] = f"{x[1]} ({near[1]})"
+out.sort(key=lambda x: (-x[0]["pop"], x[0]["name"], x[1][0].isdigit(), x[1]))
+open("areas.tsv", "w", encoding="utf-8").write("".join("\t".join([n, *l, h["name"], h["state"], f'{p["lat"]:.3f}', f'{p["lon"]:.3f}']) + "\n" for h, n, l, p, _ in out))
+print(len(out), "areas in", len({id(h) for h, *_ in out}), "of", len(heads), "cities")
 print(Counter(h["name"] for h, *_ in out).most_common(25))
