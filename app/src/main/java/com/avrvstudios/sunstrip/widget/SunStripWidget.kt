@@ -95,13 +95,18 @@ private fun Weather(context: Context, w: Weather, place: Place, now: Long, store
     val height = size.height.value.roundToInt()
     val scale = context.resources.configuration.fontScale
     val density = context.resources.displayMetrics.density
-    val rain = Words.rain(context, w, now)
+    val fit = Fit(context)
     val coming = w.hours.filter { it.t > now }
-    val plan = Plan.of(width, height, scale, rain != null, w.air != null, coming.isNotEmpty())
+    val plan = Plan.of(width, height, scale, w.rainAt(now) != null, w.air != null, coming.isNotEmpty())
     val inner = width - 2 * plan.pad
+    val full = inner.toFloat()
+    val degrees = Words.degrees(w.temp) + if (plan.wide) "C" else ""
 
-    val second = rain ?: Words.highLow(context, w)
     val kind = context.getString(if (w.measured) R.string.measured else R.string.estimate)
+    // Room to the right of the temperature on wide widgets.
+    val side = if (plan.wide) full - fit.width(degrees, plan.temp.toFloat(), true) - fit.width(kind, Plan.SMALL.toFloat(), false) - 16 else full
+    val rain = Words.rain(context, w, now).takeIf { it.isNotEmpty() }?.let { fit.wording(it, side, true) }
+    val second = rain ?: Words.highLow(context, w)
     val old = Freshness.isOld(store.updatedAt, store.everyMinutes, now)
     val stamp = (if (old) context.getString(R.string.old) + " · " else "") + Words.stamp(context, store.updatedAt)
     val name = place.name ?: context.getString(R.string.my_area)
@@ -109,34 +114,34 @@ private fun Weather(context: Context, w: Weather, place: Place, now: Long, store
     Column(GlanceModifier.fillMaxSize().padding(plan.pad.dp)) {
         if (plan.wide) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(Words.degrees(w.temp) + "C", style = TextStyle(INK, plan.temp.sp, FontWeight.Bold), maxLines = 1)
+                Text(degrees, style = TextStyle(INK, plan.temp.sp, FontWeight.Bold), maxLines = 1)
                 Spacer(GlanceModifier.width(6.dp))
                 Text(kind, style = TextStyle(SOFT, Plan.SMALL.sp), maxLines = 1)
                 Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.End) {
-                    if (plan.condition) Line(Words.condition(context, w.condition), Plan.TEXT, INK, FontWeight.Medium)
-                    if (plan.second && second != null) Line(second, Plan.TEXT, if (rain != null) RAIN else SOFT, if (rain != null) FontWeight.Bold else FontWeight.Normal)
+                    if (plan.condition) Line(Words.condition(context, w.condition), side, fit, Plan.TEXT, INK, FontWeight.Medium)
+                    if (plan.second && second != null) Line(second, side, fit, Plan.TEXT, if (rain != null) RAIN else SOFT, if (rain != null) FontWeight.Bold else FontWeight.Normal)
                 }
             }
-            if (plan.air) w.air?.let { Line(context.getString(R.string.pm25, "${it.pm25.roundToInt()} µg/m³", Words.rating(context, it.rating)), Plan.TEXT, SOFT) }
+            if (plan.air) w.air?.let { Line(context.getString(R.string.pm25, "${it.pm25.roundToInt()} µg/m³", Words.rating(context, it.rating)), full, fit, Plan.TEXT, SOFT) }
         } else {
-            if (plan.place) Line(name, Plan.SMALL, SOFT)
+            if (plan.place) Line(name, full, fit, Plan.SMALL, SOFT)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Line(Words.degrees(w.temp), plan.temp, INK, FontWeight.Bold)
-                if (plan.kind && plan.kindBeside) { Spacer(GlanceModifier.width(6.dp)); Line(kind, Plan.SMALL, SOFT) }
+                Line(degrees, full, fit, plan.temp, INK, FontWeight.Bold)
+                if (plan.kind && plan.kindBeside) { Spacer(GlanceModifier.width(6.dp)); Line(kind, full, fit, Plan.SMALL, SOFT) }
             }
             Column {
-                if (plan.kind && !plan.kindBeside) Line(kind, Plan.SMALL, SOFT)
-                if (plan.condition) Line(Words.condition(context, w.condition), Plan.TEXT, INK, FontWeight.Medium)
-                if (plan.second && second != null) Line(second, Plan.TEXT, if (rain != null) RAIN else SOFT, if (rain != null) FontWeight.Bold else FontWeight.Normal)
+                if (plan.kind && !plan.kindBeside) Line(kind, full, fit, Plan.SMALL, SOFT)
+                if (plan.condition) Line(Words.condition(context, w.condition), side, fit, Plan.TEXT, INK, FontWeight.Medium)
+                if (plan.second && second != null) Line(second, side, fit, Plan.TEXT, if (rain != null) RAIN else SOFT, if (rain != null) FontWeight.Bold else FontWeight.Normal)
                 if (plan.air) w.air?.let {
-                    Line("PM2.5 ${it.pm25.roundToInt()} µg/m³", Plan.SMALL, SOFT)
-                    Line(Words.rating(context, it.rating), Plan.SMALL, INK, FontWeight.Medium)
+                    Line("PM2.5 ${it.pm25.roundToInt()} µg/m³", full, fit, Plan.SMALL, SOFT)
+                    Line(Words.rating(context, it.rating), full, fit, Plan.SMALL, INK, FontWeight.Medium)
                 }
             }
         }
         Spacer(GlanceModifier.defaultWeight())
         if (plan.hours > 0) {
-            Hours(context, coming, plan.hours, place, density)
+            Hours(context, coming, plan.hours, place, density, fit, full / plan.hours - 2)
             Spacer(GlanceModifier.defaultWeight())
         }
         val scene = Sky.scene(now, place.lat, place.lon)
@@ -147,27 +152,28 @@ private fun Weather(context: Context, w: Weather, place: Place, now: Long, store
         )
         Spacer(GlanceModifier.height(4.dp))
         Row(GlanceModifier.fillMaxWidth()) {
-            if (plan.wide) Text(name, GlanceModifier.defaultWeight(), TextStyle(SOFT, Plan.SMALL.sp), maxLines = 1)
-            Text(stamp, style = TextStyle(if (old) INK else SOFT, Plan.SMALL.sp, if (old) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
+            val stampSize = fit.size(stamp, if (plan.wide) full * 0.7f else full, Plan.SMALL, old)
+            if (plan.wide) Text(name, GlanceModifier.defaultWeight(), TextStyle(SOFT, fit.size(name, full - fit.width(stamp, stampSize, old) - 6, Plan.SMALL).sp), maxLines = 1)
+            Text(stamp, style = TextStyle(if (old) INK else SOFT, stampSize.sp, if (old) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
         }
     }
 }
 
 @Composable
-private fun Line(text: String, sp: Int, color: androidx.glance.unit.ColorProvider, weight: FontWeight = FontWeight.Normal) =
-    Text(text, style = TextStyle(color, sp.sp, weight), maxLines = 1)
+private fun Line(text: String, room: Float, fit: Fit, sp: Int, color: androidx.glance.unit.ColorProvider, weight: FontWeight = FontWeight.Normal) =
+    Text(text, style = TextStyle(color, fit.size(text, room, sp, weight != FontWeight.Normal).sp, weight), maxLines = 1)
 
 @Composable
-private fun Hours(context: Context, coming: List<Weather.Hour>, count: Int, place: Place, density: Float) {
+private fun Hours(context: Context, coming: List<Weather.Hour>, count: Int, place: Place, density: Float, fit: Fit, room: Float) {
     Row(GlanceModifier.fillMaxWidth()) {
         coming.take(count).forEach { h ->
             Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Line(Words.hour(context, h.t), Plan.SMALL, SOFT)
+                Line(Words.hour(context, h.t), room, fit, Plan.SMALL, SOFT)
                 Image(
                     ImageProvider(SkyPainter.symbol(26f, density, h.condition, Sky.isDay(h.t, place.lat, place.lon))),
                     Words.condition(context, h.condition), GlanceModifier.size(26.dp),
                 )
-                Line(Words.degrees(h.temp), Plan.SMALL, INK, FontWeight.Medium)
+                Line(Words.degrees(h.temp), room, fit, Plan.SMALL, INK, FontWeight.Medium)
             }
         }
     }

@@ -231,7 +231,7 @@ private fun Now(store: Store, place: Place, weather: Weather?, now: Long, busy: 
             Text(stringResource(if (weather.measured) R.string.measured else R.string.estimate), Modifier.padding(bottom = 10.dp))
         }
         Text(listOfNotNull(Words.condition(context, weather.condition).ifEmpty { null }, Words.highLow(context, weather)).joinToString("  ·  "))
-        Words.rain(context, weather, now)?.let { Text(it, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+        Words.rain(context, weather, now).firstOrNull()?.let { Text(it, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
         weather.air?.let {
             Text(stringResource(R.string.air_line, String.format(java.util.Locale.ENGLISH, "%.0f", it.pm25), it.aqi, Words.rating(context, it.rating)))
             Text(stringResource(R.string.air_note), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

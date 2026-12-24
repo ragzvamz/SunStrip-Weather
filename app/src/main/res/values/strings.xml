@@ -19,6 +19,7 @@
     <string name="high_low">H %1$s  L %2$s</string>
     <string name="rain_now">Raining now</string>
     <string name="rain_likely">Rain likely around %1$s</string>
+    <string name="rain_likely_short">Rain likely ~%1$s</string>
     <string name="rain_soon">Rain likely now</string>
     <string name="pm25">PM2.5 %1$s · %2$s</string>
     <string name="old">Old</string>

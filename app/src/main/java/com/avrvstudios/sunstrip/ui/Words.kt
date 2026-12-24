@@ -42,11 +42,13 @@ object Words {
     fun highLow(c: Context, w: Weather): String? =
         if (w.high == null || w.low == null) null else c.getString(R.string.high_low, degrees(w.high), degrees(w.low))
 
-    fun rain(c: Context, w: Weather, now: Long): String? {
-        val r = w.rainAt(now) ?: return null
-        if (r.now) return c.getString(R.string.rain_now)
-        val t = r.startsAt ?: return null
-        return if (t <= now + 600) c.getString(R.string.rain_soon) else c.getString(R.string.rain_likely, hour(c, t))
+    /** The rain line, longest wording first. Empty if there is nothing to say. */
+    fun rain(c: Context, w: Weather, now: Long): List<String> {
+        val r = w.rainAt(now) ?: return emptyList()
+        if (r.now) return listOf(c.getString(R.string.rain_now))
+        val t = r.startsAt ?: return emptyList()
+        return if (t <= now + 600) listOf(c.getString(R.string.rain_soon))
+        else listOf(c.getString(R.string.rain_likely, hour(c, t)), c.getString(R.string.rain_likely_short, hour(c, t)))
     }
 
     fun sky(c: Context, s: Sky.Scene): String = c.getString(

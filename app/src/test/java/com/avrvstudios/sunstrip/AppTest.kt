@@ -42,6 +42,7 @@ class AppTest {
     private val out = File("build/shots").apply { mkdirs() }
 
     @Before fun ready() {
+        if (!androidx.work.WorkManager.isInitialized()) androidx.work.WorkManager.initialize(context, androidx.work.Configuration.Builder().build())
         store.place = Cities.all.first { it.name == "Bengaluru" }
     }
 
@@ -81,7 +82,7 @@ class AppTest {
 
     @Test fun widgetWithRain() {
         store.saveWeather(sample(now, condition = "cloudy", rain = """{"expected":true,"now":false,"startsAt":${now + 4 * 3600},"chance":80}"""), now)
-        sizes.forEach { (w, h) -> assertTrue("no rain line at $w x $h", draw("rain-${w}x$h", w, h).any { it.text.startsWith("Rain likely around") }) }
+        sizes.forEach { (w, h) -> assertTrue("no rain line at $w x $h", draw("rain-${w}x$h", w, h).any { it.text.startsWith("Rain likely ") }) }
     }
 
     @Test fun widgetWithLargeText() { RuntimeEnvironment.setFontScale(1.3f); store.saveWeather(sample(now, condition = "thunder"), now); all("large") }
