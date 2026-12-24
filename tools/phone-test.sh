@@ -63,19 +63,22 @@ for round in "after a pause" "right after another"; do
   [ "$round" = "after a pause" ] && check "widget shows a tap $round" "$(near "$W" 100)"
 done
 check "widget shows a tap $round" "$([ "$W" = "$(clock)" ] && echo yes)"
-# An hour and a quarter passes with the phone asleep, location off and the app never opened.
-adb shell input keyevent HOME; adb shell am kill $APP; adb shell dumpsys battery unplug; adb shell input keyevent SLEEP; adb shell dumpsys deviceidle force-idle | tail -1
-OLD=$W; NOW=$(adb shell date +%s | tr -d '\r'); adb shell date "@$((NOW + 4500))" > /dev/null; sleep 75
 log() { adb shell cat /data/data/$APP/shared_prefs/sunstrip.xml | grep -oE 'name="history">[^<]*' | sed 's/&quot;/"/g' | grep -oE '\[[0-9]+[^]]*\]' | head -4 | tr '\n' ' '; }
-adb logcat -d -s SunStrip | tail -5
-U=$(adb shell pm list packages -U $APP | grep -oE '[0-9]+$'); echo "phone online: $(adb shell ping -c1 -W3 1.1.1.1 | grep -c ' 0% packet loss')   dns: $(adb shell ping -c1 -W3 sunstrip-server.ragzvamz.workers.dev 2>&1 | head -1)"
-adb shell dumpsys netpolicy | grep -E "UID=$U|Restrict|Device idle|Low Power" | head; adb shell dumpsys deviceidle | grep -E 'mState|mForceIdle' | head
-echo "history while still asleep: $(log)   clock $(adb shell date +%s)"
-check "refreshed while still asleep" "$(python3 -c "
-import sys,json; h=json.loads(sys.argv[1].split('] ')[0].rstrip(' ]')+']'); print('yes' if h[2]=='OK' and int(sys.argv[2])-h[0]<120 else '')" "$(log)" "$(adb shell date +%s | tr -d '\r')")"
-adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; home
-sleep 15; W=$(stamp); echo "widget: $W   clock: $(clock)   before: $OLD   history: $(log)"; shot 11-after-sleep
-check "widget refreshed by itself while the phone slept" "$(near "$W" 180)"
+later() { NOW=$(adb shell date +%s | tr -d '\r'); adb shell date "@$((NOW + $1))" > /dev/null; }
+fresh() { python3 -c "
+import sys,json; h=json.loads(sys.argv[1].split('] ')[0].rstrip(' ]')+']'); print('yes' if h[2]=='OK' and int(sys.argv[2])-h[0]<180 else '')" "$(log)" "$(adb shell date +%s | tr -d '\r')"; }
+rest() { adb shell input keyevent HOME; sleep 6; adb shell am kill $APP; adb shell dumpsys battery unplug; adb shell input keyevent SLEEP; sleep 2; }
+wake() { adb shell dumpsys battery reset; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; }
+# 1. Screen off, app closed, location off: 75 minutes pass.
+rest; later 4500; sleep 60; echo "screen off: $(log)"
+check "refreshed by itself with the screen off" "$(fresh)"
+wake; sleep 3; home; W=$(stamp); echo "widget: $W   clock: $(clock)"; check "widget shows it" "$(near "$W" 180)"
+# 2. Deep sleep, where Android blocks the internet: 75 more minutes pass, then the phone is picked up.
+rest; adb shell dumpsys deviceidle force-idle | tail -1; later 4500; sleep 60; echo "deep sleep: $(log)"
+wake; adb shell dumpsys deviceidle unforce > /dev/null; T=0
+until [ -n "$(fresh)" ] || [ $T -ge 90 ]; do sleep 5; T=$((T + 5)); done; echo "caught up after about $T seconds: $(log)"
+check "caught up soon after deep sleep" "$([ $T -lt 90 ] && echo yes)"
+sleep 3; home; W=$(stamp); echo "widget: $W   clock: $(clock)"; shot 11-after-sleep; check "widget shows that too" "$(near "$W" 180)"
 adb logcat -d | grep -iE 'glance|SunStrip|WM-Worker' | grep -v 'I ActivityTaskManager' | tail -40 > phone-glance.txt
 adb shell cmd uimode night yes; sleep 3; home; shot 9-dark
 echo "Restarting"; adb reboot; sleep 10

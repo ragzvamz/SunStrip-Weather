@@ -44,7 +44,9 @@ object Refresher {
                 if (store.place == place) store.saveWeather(text, now())
                 Outcome.OK
             } catch (e: Api.Failure) { e.outcome }
-            store.log(Attempt(now(), trigger, outcome))
+            // A phone without internet for hours makes one entry, not dozens.
+            if (outcome != Outcome.OFFLINE || trigger == Trigger.TAP || trigger == Trigger.BUTTON || store.history.firstOrNull()?.outcome != Outcome.OFFLINE)
+                store.log(Attempt(now(), trigger, outcome))
             Schedule.setBackup(context, outcome == Outcome.OK)
             if (outcome == Outcome.OFFLINE && catchUp) Schedule.whenOnline(context)
             return outcome

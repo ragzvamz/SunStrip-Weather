@@ -118,7 +118,7 @@ class AppTest {
         assertEquals(Outcome.SERVER, Refresher.refresh(context, Trigger.AUTO) { "not weather" })
         assertEquals(21.0, store.weather!!.temp, 0.0); assertEquals(listOf(Outcome.SERVER, Outcome.SERVER), store.history.map { it.outcome })
         val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
-        assertTrue(alarm.triggerAtMs / 1000 - now in 8 * 60..9 * 60) // 15 minutes at the very latest
+        assertTrue(alarm.triggerAtMs / 1000 - now in 17 * 60..18 * 60) // 30 minutes at the very latest
     }
 
     @Test fun `a good refresh saves the weather and sets the backup alarm`() = runBlocking {

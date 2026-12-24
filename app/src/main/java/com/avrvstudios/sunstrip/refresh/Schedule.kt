@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -14,6 +15,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.avrvstudios.sunstrip.data.Outcome
 import com.avrvstudios.sunstrip.data.Store
 import com.avrvstudios.sunstrip.data.Trigger
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +30,7 @@ import java.util.concurrent.TimeUnit
  */
 object Schedule {
     private const val LATE = 10 * 60L // how late the scheduled work may be before the alarm steps in
-    private const val RETRY = 15 * 60L
+    private const val RETRY = 30 * 60L
 
     fun start(context: Context, replace: Boolean = false) {
         val store = Store(context)
@@ -62,11 +64,15 @@ object Schedule {
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at * 1000, intent(context))
     }
 
-    /** Tries again as soon as there is internet, instead of waiting for the next alarm. */
+    /**
+     * Waits for internet, then refreshes. In deep sleep Android blocks the internet for every
+     * ordinary app, so this is what brings the widget up to date when the phone is picked up.
+     */
     fun whenOnline(context: Context) {
         WorkManager.getInstance(context).enqueueUniqueWork(
             "catch-up", ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<RefreshWorker>().setInitialDelay(5, TimeUnit.SECONDS).addTag(CATCH_UP)
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
         )
     }
@@ -81,8 +87,11 @@ object Schedule {
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // The alarm or a tap may have been first.
-        if (Schedule.due(applicationContext)) Refresher.refresh(applicationContext, Trigger.AUTO, catchUp = Schedule.CATCH_UP !in tags) else Refresher.redraw(applicationContext)
-        return Result.success() // a failure is retried by the alarm, 15 minutes later
+        val catchUp = Schedule.CATCH_UP in tags
+        if (!Schedule.due(applicationContext)) { Refresher.redraw(applicationContext); return Result.success() }
+        val outcome = Refresher.refresh(applicationContext, Trigger.AUTO, catchUp = !catchUp)
+        // Null means that another refresh is running, which may still fail.
+        return if (catchUp && (outcome == null || outcome == Outcome.OFFLINE) && runAttemptCount < 20) Result.retry() else Result.success()
     }
 }
 
