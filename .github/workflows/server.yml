@@ -28,7 +28,7 @@ jobs:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           KEY: ${{ secrets.WEATHERAPI_KEY }}
-          CONTACT: ${{ vars.CONTACT }}
+          CONTACT: ${{ secrets.CONTACT }}
         run: |
           ready=true
           for n in TOKEN ACCOUNT KEY CONTACT; do
@@ -43,7 +43,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WEATHERAPI_KEY: ${{ secrets.WEATHERAPI_KEY }}
-          CONTACT: ${{ vars.CONTACT }}
+          CONTACT: ${{ secrets.CONTACT }}
         run: |
           find_db() { npx wrangler d1 list --json | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).find(d=>d.name==="sunstrip")?.uuid ?? ""'; }
           ID="$(find_db)"
