@@ -31,14 +31,15 @@ adb emu geo fix 77.5946 12.9716 > /dev/null
 adb logcat -c
 adb shell am start -W -n $APP/com.avrvstudios.sunstrip.MainActivity | grep -E 'TotalTime|Error'
 sleep 4; shot 1-setup; check "setup screen opens" "$(find_text 'Use my location')"
-for i in 1 2 3 4 5 6; do adb emu geo fix 77.5946 12.9716 > /dev/null; sleep 1; done &
-tap 'Use my location' 3; shot 2-permission
+for i in $(seq 25); do adb emu geo fix 77.5946 12.9716 > /dev/null; sleep 1; done &
+tap 'Use my location' 6; shot 2-permission
 tap '^(While using the app|WHILE USING THE APP)$' 22; shot 3-after-location
 if [ -z "$(find_text 'Refresh now')" ]; then echo "NOTE  location was not found on the virtual phone, so a city is chosen"; tap '^Bengaluru$' 12; fi
 shot 4-page; check "live weather arrives" "$(find_text 'Updated [0-9]{2}-')"; ui | grep -oE 'text="[^"]{2,}"' | head -40
-adb shell cmd location set-location-enabled false
+adb shell cmd location set-location-enabled false; sleep 4
+tap '^Close$' 2 # Android's own warning that location is off
 for i in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 1; done
-tap 'Add the widget' 4; shot 5-add; tap '^(Add to home screen|Add automatically|Add|ADD.*)$' 4
+tap 'Add the widget' 6; shot 5-add; ui | grep -oE 'text="[^"]{2,}"' | tail -8; tap '^(Add to home screen|Add automatically|Add|ADD.*)$' 4
 adb shell input keyevent HOME; sleep 5; shot 6-home; check "widget is on the Home screen" "$(find_text '(Measured|Estimate)')"
 BEFORE=$(adb shell run-as $APP true 2>/dev/null; adb shell dumpsys alarm | grep -c "$APP")
 check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"

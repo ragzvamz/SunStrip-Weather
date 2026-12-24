@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SunStrip Weather</string>
+    <string name="short_name">SunStrip</string>
     <string name="widget_description">Temperature, rain, air quality and a moving Sun and Moon</string>
 
     <string name="setup_title">Where should we show the weather?</string>
