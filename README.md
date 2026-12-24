@@ -1,6 +1,15 @@
 # SunStrip Weather
 
-By AVRV Studios. This holds the weather server (stage 1). The Android app comes next.
+By AVRV Studios. This holds the weather server (`server/`) and the Android app (`app/`).
+
+## The Android app
+
+GitHub builds and tests every change, then puts the results on the [`builds`](../../tree/builds) branch: the test app (`sunstrip-test.apk`), screenshots of each size, and a log from a virtual Android 16 phone.
+
+- **Refresh:** scheduled work at the chosen interval, with an alarm as backup. In deep sleep Android blocks the internet for ordinary apps, so the widget catches up when the phone is picked up.
+- **Privacy:** the approximate location is read once and stays on the phone. Only an area of about 11 km is sent.
+- **Test key:** `app/test-key.jks` is public on purpose. It signs test builds only (`com.avrvstudios.sunstrip.test`), never the Google Play app.
+
 
 ## What the server does
 
