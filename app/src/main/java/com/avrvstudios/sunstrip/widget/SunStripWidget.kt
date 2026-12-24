@@ -120,9 +120,12 @@ private fun Weather(context: Context, w: Weather, place: Place, now: Long, store
             if (plan.air) w.air?.let { Line(context.getString(R.string.pm25, "${it.pm25.roundToInt()} µg/m³", Words.rating(context, it.rating)), Plan.TEXT, SOFT) }
         } else {
             if (plan.place) Line(name, Plan.SMALL, SOFT)
-            Line(Words.degrees(w.temp), plan.temp, INK, FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Line(Words.degrees(w.temp), plan.temp, INK, FontWeight.Bold)
+                if (plan.kind && plan.kindBeside) { Spacer(GlanceModifier.width(6.dp)); Line(kind, Plan.SMALL, SOFT) }
+            }
             Column {
-                if (plan.kind) Line(kind, Plan.SMALL, SOFT)
+                if (plan.kind && !plan.kindBeside) Line(kind, Plan.SMALL, SOFT)
                 if (plan.condition) Line(Words.condition(context, w.condition), Plan.TEXT, INK, FontWeight.Medium)
                 if (plan.second && second != null) Line(second, Plan.TEXT, if (rain != null) RAIN else SOFT, if (rain != null) FontWeight.Bold else FontWeight.Normal)
                 if (plan.air) w.air?.let {

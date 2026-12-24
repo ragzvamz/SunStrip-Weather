@@ -42,13 +42,12 @@ class AppTest {
     private val out = File("build/shots").apply { mkdirs() }
 
     @Before fun ready() {
-        androidx.work.WorkManager.initialize(context, androidx.work.Configuration.Builder().build())
         store.place = Cities.all.first { it.name == "Bengaluru" }
     }
 
     private fun save(name: String, b: Bitmap) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-    private fun texts(v: View): List<TextView> = when (v) { is TextView -> listOf(v); is ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }; else -> emptyList() }
+    private fun texts(v: View): List<TextView> = when (v) { is TextView -> if (v.visibility == View.VISIBLE) listOf(v) else emptyList(); is ViewGroup -> if (v.visibility != View.VISIBLE) emptyList() else (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }; else -> emptyList() }
 
     @OptIn(ExperimentalGlanceApi::class)
     private fun draw(name: String, w: Int, h: Int): List<TextView> {
@@ -60,7 +59,7 @@ class AppTest {
         frame.layout(0, 0, frame.measuredWidth, frame.measuredHeight)
         val b = Bitmap.createBitmap(frame.measuredWidth, frame.measuredHeight, Bitmap.Config.ARGB_8888)
         frame.draw(Canvas(b)); save(name, b)
-        val shown = texts(frame).filter { it.text.isNotEmpty() && it.isShown }
+        val shown = texts(frame).filter { it.text.isNotEmpty() }
         for (t in shown) {
             val at = IntArray(2).also { var v: View = t; while (v !== frame) { it[0] += v.left; it[1] += v.top; v = v.parent as View } }
             val l = t.layout ?: throw AssertionError("$name: '${t.text}' was not laid out")
