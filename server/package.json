@@ -1,0 +1,7 @@
+{
+  "name": "sunstrip-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test --test-reporter=spec test/*.test.js", "deploy": "wrangler deploy" },
+  "devDependencies": { "miniflare": "^4", "wrangler": "^4" }
+}

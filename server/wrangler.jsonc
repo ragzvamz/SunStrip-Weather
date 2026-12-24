@@ -1,0 +1,16 @@
+{
+  "name": "sunstrip-server",
+  "main": "src/index.js",
+  "compatibility_date": "2026-08-06",
+  // Request logs stay off, so areas and network addresses are not kept.
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "sunstrip", "database_id": "FILLED_IN_AT_SETUP" }
+  ],
+  "vars": {
+    // MET Norway requires a real contact here. The server refuses to call it until this is set.
+    "CONTACT": ""
+  }
+  // Secret, never written in this file: WEATHERAPI_KEY
+}

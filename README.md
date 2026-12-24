@@ -1,0 +1,49 @@
+# SunStrip Weather
+
+By AVRV Studios. This holds the weather server (stage 1). The Android app comes next.
+
+## What the server does
+
+- **Temperature:** uses the nearest airport reading within 30 km, if it is under 90 minutes old and within 200 m of the same height. Marked `measured`. Otherwise uses the forecast, marked `estimate`.
+- **Forecast:** MET Norway, with WeatherAPI.com as the backup.
+- **Rain chance, PM2.5 and AQI:** WeatherAPI.com, kept for 60 minutes at most.
+- **Test cities:** every 10 minutes it compares both forecasts with airport readings in 10 Indian cities.
+
+It keeps no user data and no request logs. Positions are rounded to an area of about 11 km.
+
+## Setup, once
+
+1. **Cloudflare:** create a free account. Open **Workers & Pages** once, so that it gives you a `workers.dev` address.
+2. **Cloudflare token:** create an API token from the "Edit Cloudflare Workers" template and add the permission **D1: Edit**.
+3. **WeatherAPI.com:** create a free account and copy the key.
+4. **This repository:** open Settings, then Secrets and variables, then Actions.
+   - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `WEATHERAPI_KEY`
+   - Variable: `CONTACT`, your support email. MET Norway requires it and will see it.
+5. Open **Actions**, choose **Weather server**, then **Run workflow**. The log ends with the server's address.
+
+Never paste a token or key into a chat, a file or an issue.
+
+## Pages to open
+
+| Address | Shows |
+| --- | --- |
+| `/report` | Accuracy for the last 7 days, by city |
+| `/health` | Whether the 10-minute task and the sources work |
+| `/v1/weather?lat=12.97&lon=77.59` | The reply that the widget reads |
+
+## Switches
+
+Change these in the Cloudflare D1 console, table `settings`. No publishing needed.
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `useMet`, `useWeatherApi`, `useStations` | `true` | Turns a source off |
+| `rainChance` | `50` | Percent at which the rain line appears |
+| `stationKm`, `stationMaxAgeMin`, `stationMaxHeightGap` | `30`, `90`, `200` | When an airport reading may be used |
+| `dailyCalls` | `3200` | WeatherAPI.com calls allowed a day |
+
+Example: `INSERT OR REPLACE INTO settings VALUES ('useMet', 'false')`
+
+## Tests
+
+`cd server && npm ci && npm test`

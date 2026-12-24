@@ -1,0 +1,55 @@
+# Tests the weather server, then publishes it to Cloudflare.
+name: Weather server
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["server/**", ".github/workflows/server.yml"]
+permissions:
+  contents: read
+concurrency: server
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Check that the settings are filled in
+        id: settings
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KEY: ${{ secrets.WEATHERAPI_KEY }}
+          CONTACT: ${{ vars.CONTACT }}
+        run: |
+          ready=true
+          for n in TOKEN ACCOUNT KEY CONTACT; do
+            [ -n "${!n}" ] || { echo "::warning::$n is missing. See README.md, Setup."; ready=false; }
+          done
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          # Before setup, an ordinary code upload only runs the tests.
+          if [ "$ready" = false ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then exit 1; fi
+      - name: Prepare the database and publish
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WEATHERAPI_KEY: ${{ secrets.WEATHERAPI_KEY }}
+          CONTACT: ${{ vars.CONTACT }}
+        run: |
+          find_db() { npx wrangler d1 list --json | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).find(d=>d.name==="sunstrip")?.uuid ?? ""'; }
+          ID="$(find_db)"
+          if [ -z "$ID" ]; then npx wrangler d1 create sunstrip --location apac; ID="$(find_db)"; fi
+          [ -n "$ID" ] || { echo "::error::The database could not be created."; exit 1; }
+          sed -i "s/FILLED_IN_AT_SETUP/$ID/" wrangler.jsonc
+          npx wrangler d1 execute sunstrip --remote --yes --file schema.sql
+          npx wrangler deploy --var "CONTACT:$CONTACT"
+          printf '%s' "$WEATHERAPI_KEY" | npx wrangler secret put WEATHERAPI_KEY
