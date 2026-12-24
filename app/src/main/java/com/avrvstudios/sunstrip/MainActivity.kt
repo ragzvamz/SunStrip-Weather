@@ -51,5 +51,9 @@ class MainActivity : ComponentActivity() {
             val app = context.applicationContext
             scope.launch { Refresher.refresh(app, trigger) }
         }
+        fun redraw(context: Context) {
+            val app = context.applicationContext
+            scope.launch { Refresher.redraw(app) }
+        }
     }
 }

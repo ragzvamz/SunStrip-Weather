@@ -222,7 +222,6 @@ private fun Toggle(title: String, on: Boolean, onChange: (Boolean) -> Unit) =
 @Composable
 private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val busy by Refresher.busy.collectAsState()
     var now by remember { mutableStateOf(Refresher.now()) }
     // A tap on the widget always lands on the weather, wherever the page was left.
@@ -234,7 +233,7 @@ private fun Main(store: Store, place: Place, version: Int, onChange: () -> Unit)
     val history = remember(version, place) { store.history }
     // Goes up with each changed setting. The store is the only copy of the settings.
     var changes by remember { mutableIntStateOf(0) }
-    fun set(change: Store.() -> Unit) { store.change(); changes++; scope.launch { Refresher.redraw(context) } }
+    fun set(change: Store.() -> Unit) { store.change(); changes++; MainActivity.redraw(context) } // not the page's own scope, which ends when the language changes
     val score = remember(history, changes) { Freshness.onTime(history.take(49), store.everyMinutes) }
     val panchang = remember(changes, place, now) { if (store.calendar) Panchang.of(now, place.lat, place.lon) else null }
 
