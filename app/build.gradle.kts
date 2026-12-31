@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.1"
+        versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVER", "\"https://sunstrip-server.ragzvamz.workers.dev\"")
     }
@@ -25,9 +25,17 @@ android {
             storeFile = file("test-key.jks"); storePassword = "sunstrip-test"
             keyAlias = "test"; keyPassword = "sunstrip-test"
         }
+        // The real upload key. Only the "Google Play build" workflow has it, from GitHub's secrets.
+        System.getenv("UPLOAD_KEY_FILE")?.let { path ->
+            create("upload") {
+                storeFile = file(path); storePassword = System.getenv("UPLOAD_PASSWORD")
+                keyAlias = "upload"; keyPassword = System.getenv("UPLOAD_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        release { signingConfig = signingConfigs.findByName("upload") }
         create("beta") {
             applicationIdSuffix = ".test" // sits beside the Google Play app, never replaces it
             versionNameSuffix = "-test"
@@ -39,7 +47,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "3g" } } }
     androidResources { localeFilters += listOf("en", "hi", "te", "kn", "ta", "ml") }
-    lint { abortOnError = true; checkReleaseBuilds = false; warningsAsErrors = false }
+    lint { abortOnError = true; warningsAsErrors = false }
 }
 
 dependencies {

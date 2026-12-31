@@ -1,0 +1,55 @@
+# Makes the signed file for Google Play. Start it by hand: Actions, "Google Play build", Run workflow.
+name: Google Play build
+on:
+  workflow_dispatch:
+  push: # a change to this file is tried with a throwaway key, and nothing is saved
+    branches: [main]
+    paths: [".github/workflows/play.yml", "tools/make-key.sh"]
+permissions:
+  contents: read
+concurrency: play
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: "9.4.1" }
+      - name: Get the signing key
+        env:
+          KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.UPLOAD_KEY || '' }}
+          PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.UPLOAD_PASSWORD || '' }}
+        run: |
+          F="$RUNNER_TEMP/upload.jks"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            bash tools/make-key.sh "$RUNNER_TEMP/trial" > /dev/null
+            KEY="$(cat "$RUNNER_TEMP/trial/UPLOAD_KEY.txt")"; PASSWORD="$(cat "$RUNNER_TEMP/trial/UPLOAD_PASSWORD.txt")"; echo "::add-mask::$PASSWORD"
+          fi
+          PASSWORD="$(printf '%s' "$PASSWORD" | tr -d '[:space:]')"
+          [ -n "$KEY" ] && [ -n "$PASSWORD" ] || { echo "::error::UPLOAD_KEY or UPLOAD_PASSWORD is missing. See README.md, Google Play build."; exit 1; }
+          printf '%s' "$KEY" | tr -d '[:space:]' | base64 -d > "$F" || { echo "::error::UPLOAD_KEY was not copied completely."; exit 1; }
+          keytool -list -keystore "$F" -storepass "$PASSWORD" -alias upload > /dev/null || { echo "::error::The key and the password do not belong together, or one was not copied completely."; exit 1; }
+          echo "UPLOAD_KEY_FILE=$F" >> "$GITHUB_ENV"; echo "UPLOAD_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+      - run: gradle --no-daemon testReleaseUnitTest lintRelease
+      - run: gradle --no-daemon bundleRelease assembleRelease
+      - name: Check the result
+        run: |
+          B=app/build/outputs/bundle/release/app-release.aab; A=app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify "$B" | grep -q "jar verified"
+          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$T/aapt2" dump badging "$A" > info.txt; "$T/apksigner" verify --print-certs "$A" | grep "certificate DN"
+          grep -E "^package|sdkVersion|targetSdk|^uses-permission" info.txt
+          grep -q "package: name='com.avrvstudios.sunstrip' versionCode='$GITHUB_RUN_NUMBER' versionName='1.0'" info.txt
+          ! grep -q "application-debuggable" info.txt
+          cp "$B" "$RUNNER_TEMP/sunstrip-google-play-$GITHUB_RUN_NUMBER.aab"
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v5
+        with:
+          name: sunstrip-google-play
+          path: ${{ runner.temp }}/sunstrip-google-play-*.aab
+          retention-days: 30
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/upload.jks" "$RUNNER_TEMP/trial"

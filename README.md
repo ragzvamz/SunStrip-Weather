@@ -12,6 +12,12 @@ GitHub builds and tests every change, then puts the results on the [`builds`](..
 - **Test key:** `app/test-key.jks` is public on purpose. It signs test builds only (`com.avrvstudios.sunstrip.test`), never the Google Play app.
 
 
+### Google Play build
+
+1. **Make the signing key, once:** on this repository's page choose **Code**, then **Codespaces**, then **Create codespace on main**. In its terminal run `bash tools/make-key.sh`. It creates the folder `my-key`.
+2. **Save it:** download all three files in `my-key` and keep them somewhere private. In Settings, Secrets and variables, Actions, add `UPLOAD_KEY` and `UPLOAD_PASSWORD` with the contents of the two text files. Then delete the codespace.
+3. **Build:** open **Actions**, choose **Google Play build**, then **Run workflow**. Download `sunstrip-google-play` from the finished run and unzip it. The `.aab` file inside goes to Google Play.
+
 ## What the server does
 
 - **Temperature:** uses the nearest airport reading within 30 km, if it is under 90 minutes old and within 200 m of the same height. Marked `measured`. Otherwise uses the forecast, marked `estimate`.

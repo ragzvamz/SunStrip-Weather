@@ -108,6 +108,17 @@ class AppTest {
         for (s in Style.entries) for (a in listOf(Appearance.LIGHT, Appearance.DARK)) { store.style = s; store.appearance = a; draw("style-$s-$a-340x230", 340, 230); draw("style-$s-$a-165x300", 165, 300) }
     }
 
+    /** Sharp pictures for the store listing. */
+    @Test @Config(qualifiers = "w411dp-h891dp-xxxhdpi") fun storePictures() {
+        val calm = """{"pm25":21.4,"at":$now,"estimated":false,"main":"PM2.5","station":{"name":"BTM Layout, Bengaluru","km":6},"india":{"value":46,"rating":"good"}}"""
+        store.saveWeather(sample(now, 26.0, air = calm), now); draw("store-day", 340, 230); draw("store-big", 340, 400)
+        for (s in Style.entries) { store.style = s; draw("store-$s", 340, 160) }
+        store.style = Style.GLASS; store.appearance = Appearance.DARK; draw("store-dark", 340, 230)
+        store.appearance = Appearance.LIGHT; store.calendar = true; draw("store-calendar", 340, 230); store.calendar = false
+        store.saveWeather(sample(now, 24.0, condition = "cloudy", rain = """{"expected":true,"now":false,"startsAt":${now + 4 * 3600},"chance":null}""", air = calm), now); draw("store-rain", 340, 230)
+        for (l in listOf("hi", "te", "kn", "ta", "ml")) { store.language = l; draw("store-$l", 340, 160) }
+    }
+
     @Test fun widgetWithCalendar() { store.saveWeather(sample(now), now); store.calendar = true; all("calendar")
         for ((w, h) in sizes) if (h >= 160) {
             val t = draw("both-${w}x$h", w, h).map { it.text.toString() }

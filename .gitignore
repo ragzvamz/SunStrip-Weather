@@ -5,3 +5,6 @@ node_modules/
 .gradle/
 build/
 local.properties
+my-key/
+*.jks
+!app/test-key.jks
