@@ -47,7 +47,7 @@ function dayMean(w, key, now) {
 }
 export function airOf(place, w, naqi, now) {
   const s = nearest(place, naqi ?? [], now), pm = w ? dayMean(w, "pm", now) : null, coarse = w ? dayMean(w, "pm10", now) : null;
-  if (s) return { pm25: r1(s.pm ?? pm), at: s.at, estimated: false, main: s.main, station: { name: s.name, km: Math.round(s.km) }, india: { value: s.value, rating: rate(s.value) } };
+  if (s) return { pm25: r1(s.pm), at: s.at, estimated: false, main: s.main, station: { name: s.name, km: Math.round(s.km) }, india: { value: s.value, rating: rate(s.value) } };
   if (pm === null) return null;
   const a = indiaAqi(pm), b = coarse === null ? a : dustAqi(coarse);
   return { pm25: r1(pm), at: w.at, estimated: true, main: b.value > a.value ? "PM10" : "PM2.5", station: null, india: b.value > a.value ? b : a };

@@ -121,3 +121,9 @@ test("without a station, the estimate uses the whole day and coarse dust", () =>
   const a = build({ wa: { body: w, fetched: now } }).air;
   assert.equal(a.estimated, true); assert.equal(a.pm25, 30); assert.equal(a.main, "PM10"); assert.equal(a.india.value, 133);
 });
+test("a station with PM2.5 is preferred, so that AQI and PM2.5 always agree", () => {
+  const far = { latitude: "13.05", longitude: "77.70" }, half = [row("Half", "PM10", 105), row("Half", "NO2", 30), row("Half", "CO", 20)];
+  const a = build({ naqi: pages(...half, ...full("Whole", 245, 180, far)) }).air;
+  assert.equal(a.station.name, "Whole"); assert.equal(a.india.value, 245); assert.equal(a.main, "PM2.5"); assert.equal(indiaAqi(a.pm25).rating, a.india.rating);
+  const b = build({ naqi: pages(...half) }).air; assert.equal(b.india.value, 105); assert.equal(b.pm25, null); // better than nothing, with no made-up PM2.5
+});

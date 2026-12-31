@@ -54,17 +54,20 @@ export function dustOf(index) {
   return a + ((b - a) * (Math.min(index, d) - c)) / (d - c);
 }
 
-/** The nearest station with a valid NAQI, and the nearest one with PM2.5. */
+/**
+ * The nearest station with a valid NAQI. One that measures PM2.5 comes first: it is often the
+ * worst pollutant, so an index without it can look far too good.
+ */
 export function nearest(place, pages, now) {
-  let best = null, dust = null;
+  let best = null;
   for (const [name, s] of Object.entries(merge(pages))) {
     if (now - s.t > MAX_AGE || s.t > now + 1800) continue;
-    const d = km(place, s), subs = Object.entries(s.sub);
-    if (d > REACH_KM) continue;
-    if (s.sub["PM2.5"] !== undefined && (!dust || d < dust.km)) dust = { km: d, pm: dustOf(s.sub["PM2.5"]) };
-    if (subs.length < 3 || !DUST.some(p => s.sub[p] !== undefined) || (best && d >= best.km)) continue;
+    const d = km(place, s), subs = Object.entries(s.sub), fine = s.sub["PM2.5"];
+    if (d > REACH_KM || subs.length < 3 || !DUST.some(p => s.sub[p] !== undefined)) continue;
+    const rank = d + (fine === undefined ? 1000 : 0);
+    if (best && rank >= best.rank) continue;
     const [main, value] = subs.reduce((x, y) => (y[1] > x[1] ? y : x));
-    best = { name: name.replace(/ - [^-]*$/, ""), km: d, at: s.t, value: Math.min(500, value), main, own: s.sub["PM2.5"] };
+    best = { rank, name: name.replace(/ - [^-]*$/, ""), km: d, at: s.t, value: Math.min(500, value), main, pm: fine === undefined ? null : dustOf(fine) };
   }
-  return best ? { ...best, pm: best.own !== undefined ? dustOf(best.own) : dust?.pm ?? null } : null;
+  return best;
 }
