@@ -7,7 +7,7 @@ const P = `<h1>SunStrip Weather privacy policy</h1>
 <h2>In short</h2>
 <ul><li>There is no account, no advertising and no tracking.</li><li>The app sends only an area of about 11 km, so that it can show your weather.</li><li>We do not sell your data.</li></ul>
 <h2>Your location</h2>
-<p>You can choose a city or area from a list. If you tap “Use my location” instead, the app reads your approximate location once. It rounds the position to about 1 km and saves it on your phone. It does not read your location in the background.</p>
+<p>You can choose a city or area from a list. If you tap “Use my location” instead, the app reads your approximate location once. It does this through your phone’s location service, which on most phones is provided by Google under Google’s own privacy policy. It rounds the position to about 1 km and saves it on your phone. It does not read your location in the background.</p>
 <h2>What leaves your phone</h2>
 <p>At each refresh, the app sends our weather server two things over an encrypted connection: your area, rounded to about 11 km, and your phone’s time zone difference. The request carries no name, email or device ID.</p>
 <p>Our server runs on Cloudflare. Like any internet service, Cloudflare handles your network (IP) address to deliver the reply. We do not use it to find your location, and our server does not store it. Our request logs are turned off. Cloudflare handles network data under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>.</p>
