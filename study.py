@@ -7,23 +7,27 @@ A,B=dt.date(2026,6,1),dt.date(2026,12,30)
 def get(u,**k):
     for i in range(6):
         try:
-            r=requests.get(u,headers={**H,**k.pop("h",{})},timeout=180,**k)
+            r=requests.get(u,headers={**H,**k.pop("h",{})},timeout=(10,120 if 'mesonet' in u else 20),**k)
             if r.status_code in(200,206): return r
             if r.status_code==404: return None
             err=r.status_code
         except Exception as e: err=type(e).__name__
         time.sleep(5*(i+1))
     print("failed",u[:90],err,flush=True)
-out=gzip.open("data/metar.gz","wt")
-for s in S:
-    r=get("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py",params=dict(station=s,data="metar",year1=A.year,month1=A.month,day1=A.day,year2=B.year,month2=B.month,day2=B.day+1,tz="Etc/UTC",format="onlycomma",latlon="no",missing="empty",trace="empty"))
-    t=r.text if r else ""; print(s,"metar lines",t.count("\n"),flush=True); out.write(t); time.sleep(5)
-out.close()
-out=gzip.open("data/taf.gz","wt")
-for s in S:
-    r=get("https://mesonet.agron.iastate.edu/cgi-bin/request/taf.py",params=dict(station=s,sts=f"{A}T00:00Z",ets=f"{B}T23:59Z",fmt="csv",tz="UTC"))
-    t=r.text if r else ""; print(s,"taf lines",t.count("\n"),t[:300].replace("\n","|"),flush=True); out.write(t); time.sleep(5)
-out.close()
+import sys; PART=sys.argv[1]
+def air():
+    out=gzip.open("data/metar.gz","wt")
+    for s in S:
+        r=get("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py",params=dict(station=s,data="metar",year1=A.year,month1=A.month,day1=A.day,year2=B.year,month2=B.month,day2=B.day+1,tz="Etc/UTC",format="onlycomma",latlon="no",missing="empty",trace="empty"))
+        t=r.text if r else ""; print(s,"metar lines",t.count("\n"),flush=True); out.write(t); time.sleep(5)
+    out.close()
+    out=gzip.open("data/taf.gz","wt")
+    for s in S:
+        r=get("https://mesonet.agron.iastate.edu/cgi-bin/request/taf.py",params=dict(station=s,sts=f"{A}T00:00Z",ets=f"{B}T23:59Z",fmt="csv",tz="UTC"))
+        t=r.text if r else ""; print(s,"taf lines",t.count("\n"),t[:300].replace("\n","|"),flush=True); out.write(t); time.sleep(5)
+    out.close()
+if PART=='air': air(); sys.exit()
+T0=time.time()
 def one(a):
     day,run,step=a; st="oper" if run in(0,12) else "scda"
     base=f"https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/{day:%Y%m%d}/{run:02d}z/ifs/0p25/{st}/{day:%Y%m%d}{run:02d}0000-{step}h-{st}-fc"
@@ -39,8 +43,15 @@ def one(a):
     for y,x in S.values():
         i,j=round((la-y)/.25),round(((x-lo)%360)/.25); row+=[round(float(v[i,j])*k,2),round(float(v[i-1:i+2,j-1:j+2].max())*k,2)]
     return [f"{day:%Y%m%d}{run:02d}",step,*row]
-jobs=[(A+dt.timedelta(d),r,s) for d in range((B-A).days+1) for r in(0,6,12,18) for s in range(3,28,3)]
-print("first",one(jobs[0]),flush=True)
-with ThreadPoolExecutor(24) as p: res=list(p.map(one,jobs))
-good=[r for r in res if r]; print("ecmwf fields",len(good),"of",len(jobs))
-with gzip.open("data/ec.gz","wt") as f: f.write("run,step,"+",".join(f"{s},{s}_near" for s in S)+"\n"+"\n".join(",".join(map(str,r)) for r in good))
+days=[A+dt.timedelta(d) for d in range((B-A).days+1)]; days=[d for d in days if d.month==int(PART)]
+jobs=[(d,r,s) for d in days for r in(0,6,12,18) for s in range(3,28,3)]
+print("first",one(jobs[0]),round(time.time()-T0,1),flush=True); res=[]
+def flush():
+    good=[r for r in res if r]
+    with gzip.open(f"data/ec{PART}.gz","wt") as f: f.write("run,step,"+",".join(f"{s},{s}_near" for s in S)+"\n"+"\n".join(",".join(map(str,r)) for r in good))
+    print("ecmwf fields",len(good),"of",len(jobs),round(time.time()-T0),"s",flush=True)
+with ThreadPoolExecutor(6) as p:
+    for n,r in enumerate(p.map(one,jobs)):
+        res.append(r)
+        if n%100==99: flush()
+flush()
