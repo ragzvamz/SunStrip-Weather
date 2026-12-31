@@ -31,7 +31,7 @@ object SkyPainter {
      * equal angles in equal times, so it climbs fast after rising and is highest halfway to its setting.
      */
     private class Track(w: Float, h: Float) {
-        val r = h * 0.2f
+        val r = minOf(h * 0.2f, 9f) // a taller strip gives a higher arc, not a larger Sun
         val horizon = h - r * 1.65f
         private val rise = horizon - r * 1.65f
         private val middle = w / 2

@@ -44,6 +44,7 @@ class AppTest {
     private val out = File("build/shots").apply { mkdirs() }
 
     @Before fun ready() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
         if (!androidx.work.WorkManager.isInitialized()) androidx.work.WorkManager.initialize(context, androidx.work.Configuration.Builder().build())
         store.place = Place("Bengaluru", 12.97, 77.59)
     }

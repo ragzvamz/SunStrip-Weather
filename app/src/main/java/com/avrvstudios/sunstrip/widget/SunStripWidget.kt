@@ -150,7 +150,7 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
                 Spacer(GlanceModifier.width((full * 0.04f).dp))
                 Times(pen, panchang, 2, full * 0.5f - 1, plan.lunar)
             } else {
-                if (plan.air && air != null) Air(pen, air, full)
+                if (plan.air && air != null) { Air(pen, air, full); Spacer(GlanceModifier.height(3.dp)) }
                 if (plan.calendar > 0 && panchang != null) Times(pen, panchang, plan.calendar, full, plan.lunar)
             }
         }
@@ -211,11 +211,13 @@ private fun Air(pen: Pen, air: Weather.Air, room: Float) {
         if (store.showPm && air.pm25 != null) "PM2.5 ${air.pm25.roundToInt()}".let { listOf("$it µg/m³", it) } to SkyPainter.along(air.pm25, true) else null,
     )
     val width = (room - 10 * (list.size - 1)) / list.size
+    val shown = list.map { (words, at) -> (words.firstOrNull { pen.fit.width(it, 12f, true) <= width } ?: words.last()) to at }
+    val size = shown.minOf { pen.fit.size(it.first, width, Plan.SMALL, true) }
     Row {
-        list.forEachIndexed { i, (words, at) ->
+        shown.forEachIndexed { i, (label, at) ->
             if (i > 0) Spacer(GlanceModifier.width(10.dp))
             Column(GlanceModifier.width(width.dp)) {
-                pen.Line(words.firstOrNull { pen.fit.width(it, 12f, true) <= width } ?: words.last(), width, Plan.SMALL, pen.ink, FontWeight.Medium)
+                Text(label, style = TextStyle(pen.ink, size.sp, FontWeight.Medium), maxLines = 1)
                 Image(ImageProvider(SkyPainter.gauge(width, Plan.BAR.toFloat(), pen.density, at)), null, GlanceModifier.width(width.dp).height(Plan.BAR.dp), ContentScale.FillBounds)
             }
         }
