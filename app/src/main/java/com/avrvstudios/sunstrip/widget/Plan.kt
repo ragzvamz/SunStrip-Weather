@@ -69,9 +69,11 @@ data class Plan(
                 val days = rows(wish.days && hours > 0, 46, 7)
                 return Plan(true, pad, temp, strip + grow(left), beside == 2 || wish.rain, beside == 2 || !wish.rain, true, air, calendar, together, lunar, hours, days)
             }
-            val first = (if (wish.rain) text else 0) + if (wish.air) gauge else 0 // comes before a large temperature
+            // Rain, air quality and one calendar line come before a large temperature.
+            val rains = if (wish.rain) text else 0
+            val airy = rains + if (wish.air) gauge else 0
             fun fits(it: Int, more: Int) = line(it, scale) <= left * (if (h < 200) 0.55f else 0.36f) && line(it, scale) + more <= left
-            val temp = listOf(46, 38, 32, 26).firstOrNull { fits(it, first) } ?: listOf(46, 38, 32, 26).firstOrNull { fits(it, if (wish.rain) text else 0) } ?: 20
+            val temp = listOf(airy + if (wish.calendar) small + 1 else 0, airy, rains).firstNotNullOfOrNull { more -> listOf(46, 38, 32, 26).firstOrNull { fits(it, more) } } ?: 20
             left -= line(temp, scale)
             val rain = wish.rain && take(text)
             val air = wish.air && take(gauge)
