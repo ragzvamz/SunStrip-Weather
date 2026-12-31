@@ -5,7 +5,9 @@ const HOUR = 3600, r1 = v => (v === null || v === undefined ? null : Math.round(
 
 export const DEFAULTS = {
   useMet: true, useWeatherApi: true, useStations: true,
-  rainChance: 50,        // show the rain line from this chance, in percent
+  rainMm: 2,             // show the rain line from this amount in 3 hours
+  stormMm: 0.2,          // storm clouds at the airport count from this amount
+  rainChance: 50,        // the same from this chance, when only WeatherAPI.com is there
   stationKm: 30, stationMaxAgeMin: 90,
   stationMaxHeightGap: 200, // metres. A valley airport says little about a hill town
   dailyCalls: 3200,      // WeatherAPI.com: 100,000 a month
@@ -75,23 +77,35 @@ export function nearestStation(place, alt, stations, now, set, skip) {
 }
 
 // ---- Rain in the next 12 hours ----
-export function rainLine(wa, met, now, set, rainingNow) {
-  const next = hs => hs.filter(h => h.span === 1 && h.t + HOUR > now && h.t < now + 12 * HOUR);
-  let hit = null;
-  const chances = wa ? next(wa.hours).filter(h => h.chance !== null) : [];
-  if (chances.length) {
-    const first = chances.find(h => h.chance >= set.rainChance);
-    if (first) hit = { startsAt: Math.max(first.t, now), chance: Math.max(...chances.map(h => h.chance)) };
-  } else if (met) { // no chance available: use the expected amount
-    const first = next(met.hours).find(h => h.mm >= 0.5);
-    if (first) hit = { startsAt: Math.max(first.t, now), chance: null };
+// The rule was chosen on 1,355 rain spells at 10 airports, June to December 2026. See README.
+export function rainSigns(met, now) { // the largest expected amount in a 3-hour block, in mm
+  const blocks = new Map(), B = 3 * HOUR;
+  for (const h of met?.hours ?? []) {
+    const k = Math.floor(h.t / B) * B;
+    if (h.span !== 1 || k + B <= now || k >= now + 12 * HOUR) continue;
+    const b = blocks.get(k) ?? { mm: 0, from: null };
+    b.mm += h.mm ?? 0; if (b.from === null && h.mm >= 0.3 && h.t + HOUR > now) b.from = h.t;
+    blocks.set(k, b);
   }
-  if (rainingNow) {
-    // It ends at the first drier hour, but only if the forecast knew about this rain at all.
-    const dry = chances.length && chances[0].chance >= set.rainChance ? chances.find(h => h.chance < set.rainChance) : null;
-    return { expected: true, now: true, startsAt: null, endsAt: dry?.t ?? null, chance: hit?.chance ?? null };
+  const list = [...blocks].sort((x, y) => x[0] - y[0]).map(([k, b]) => ({ k, ...b })), top = l => Math.max(0, ...l.map(b => b.mm));
+  return { list, mm12: top(list), mm6: top(list.filter(b => b.k < now + 6 * HOUR)) };
+}
+// What the airport reports: thunder, storm clouds, or its own 2-hour outlook with rain in it.
+export const airportSees = (st, mm6, set) => !!st && !!(st.thunder || st.near || st.outlook || (st.storm && mm6 >= set.stormMm));
+
+export function rainLine(wa, met, now, set, st) {
+  if (st?.rain) return { expected: true, now: true, startsAt: null, endsAt: null, chance: null };
+  const yes = (startsAt, chance = null) => ({ expected: true, now: false, startsAt: Math.max(startsAt, now), chance });
+  const signs = rainSigns(met, now);
+  if (airportSees(st, signs.mm6, set)) return yes(now);
+  if (met) {
+    const b = signs.list.find(x => x.mm >= set.rainMm);
+    if (b) return yes(b.from ?? b.k);
+  } else if (wa) { // the backup: WeatherAPI.com's chance of rain
+    const hs = wa.hours.filter(h => h.chance !== null && h.t + HOUR > now && h.t < now + 12 * HOUR), first = hs.find(h => h.chance >= set.rainChance);
+    if (first) return yes(first.t, Math.max(...hs.map(h => h.chance)));
   }
-  return hit ? { expected: true, now: false, ...hit } : { expected: false, now: false, startsAt: null, chance: null };
+  return { expected: false, now: false, startsAt: null, chance: null };
 }
 
 // ---- Days ----
@@ -159,7 +173,7 @@ export function compose({ place, met, wa, stations, naqi, now, offset, set }) {
       station: use ? { id: use.id, km: Math.round(use.km) } : null,
       condition, humidity: use?.hum ?? cur.hum, wind: use?.wind ?? cur.wind,
     },
-    rain: rainLine(w, met && now - met.fetched < 6 * HOUR ? met.body : null, now, set, !!use?.rain),
+    rain: rainLine(w, met && now - met.fetched < 6 * HOUR ? met.body : null, now, set, use),
     air,
     hours: hours.filter(h => h.span === 1 && h.t + HOUR > now).slice(0, 24)
       .map(h => ({ t: h.t, temp: r1(h.temp), condition: name(h), chance: chance(h.t) })),

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { area, covered, km } from "../src/places.js";
 import { readMet, readStations, readWa } from "../src/sources.js";
 import { DEFAULTS, compose, fromMet, fromWa, indiaAqi, nearestStation, rainLine, tempAt } from "../src/weather.js";
-import { rainScore, report, page } from "../src/report.js";
+import { RULE_SINCE, rainScore, report, page } from "../src/report.js";
 import { dustOf, nearest, readPage, readTime } from "../src/naqi.js";
 import { metReply, waReply, metar } from "./fake.js";
 
@@ -49,21 +49,28 @@ test("unknown height allows only a very close station", () => {
 test("temperature between two hours is read off the line", () => {
   assert.equal(tempAt([{ t: 0, temp: 20 }, { t: 3600, temp: 24 }], 900), 21); assert.equal(tempAt([{ t: 5, temp: 1 }], 1), null);
 });
-test("rain line: threshold, window, current rain, fallback", () => {
-  const h = Math.floor(now / 3600) * 3600 + 1800, wa = c => readWa(waReply(now, { chance: c })), L = c => rainLine(wa(c), null, now, DEFAULTS, false);
-  assert.deepEqual(L(t => (t === h + 3 * 3600 ? 50 : 20)), { expected: true, now: false, startsAt: h + 3 * 3600, chance: 50 });
-  assert.equal(L(() => 49).expected, false);
-  assert.equal(L(t => (t > now + 12 * 3600 ? 90 : 0)).expected, false);
-  assert.equal(L(() => 80).startsAt, now);
-  assert.equal(rainLine(wa(() => 0), null, now, DEFAULTS, true).now, true);
-  const met = readMet(metReply(now, { mm: t => (t === h + 5400 ? 2 : 0) }));
-  assert.deepEqual(rainLine(null, met, now, DEFAULTS, false), { expected: true, now: false, startsAt: h + 5400, chance: null });
+test("rain line: amount in a 3-hour block, window, backup", () => {
+  const k = Math.ceil(now / 10800) * 10800, L = mm => rainLine(null, readMet(metReply(now, { mm })), now, DEFAULTS, null);
+  assert.deepEqual(L(t => (t === k + 3600 ? 2 : 0)), { expected: true, now: false, startsAt: k + 3600, chance: null });
+  assert.equal(L(t => (t >= k && t < k + 10800 ? 0.7 : 0)).startsAt, k); assert.equal(L(t => (t >= k && t < k + 10800 ? 0.6 : 0)).expected, false);
+  assert.equal(L(t => (t >= now + 15 * 3600 ? 9 : 0)).expected, false); assert.equal(L(() => 5).startsAt, now);
+  const wa = c => readWa(waReply(now, { chance: c })), h = Math.floor(now / 3600) * 3600 + 1800, dry = readMet(metReply(now));
+  assert.deepEqual(rainLine(wa(t => (t === h + 10800 ? 50 : 20)), null, now, DEFAULTS, null), { expected: true, now: false, startsAt: h + 10800, chance: 50 });
+  assert.equal(rainLine(wa(() => 49), null, now, DEFAULTS, null).expected, false); assert.equal(rainLine(wa(() => 90), dry, now, DEFAULTS, null).expected, false);
 });
-test("rain that is falling now gets an end time, if the forecast saw it coming", () => {
-  const h = Math.floor(now / 3600) * 3600 - 1800, wa = c => readWa(waReply(now, { chance: c }));
-  assert.equal(rainLine(wa(t => (t < h + 3 * 3600 ? 80 : 10)), null, now, DEFAULTS, true).endsAt, h + 3 * 3600);
-  assert.equal(rainLine(wa(() => 5), null, now, DEFAULTS, true).endsAt, null);
-  assert.deepEqual(build({ wa: { body: wa(() => 35), fetched: now } }).days.slice(0, 4).map(d => d.chance), [35, 35, 35, null]);
+test("rain line: what the airport reports", () => {
+  const at = (wxString, rawOb) => readStations([metar("VOBG", 12.95, 77.67, now, 24, { wxString, rawOb })]).VOBG;
+  const dry = readMet(metReply(now)), damp = readMet(metReply(now, { mm: () => 0.1 })), L = (s, met = dry) => rainLine(null, met, now, DEFAULTS, s);
+  assert.equal(L(at("RA", "x RA")).now, true); assert.equal(L(at("RA", "x RA")).endsAt, null);
+  assert.equal(L(at("VCTS", "x VCTS")).startsAt, now); assert.equal(L(at("TS", "x TS")).expected, true);
+  assert.equal(L(at(null, "VOBG 240830Z 09008KT 6000 SCT015 28/20 Q1015 TEMPO 2000 TSRA")).expected, true);
+  assert.equal(L(at("BR", "VOBG 240830Z 09008KT 3000 BR FEW010 20/19 Q1015 TEMPO 1500 BR")).expected, false);
+  assert.equal(L(at("RERA", "VOBG 240830Z 09008KT 6000 RERA SCT015 28/20 Q1015 NOSIG RMK TS")).expected, false);
+  const cb = at(null, "VOBG 240830Z 09008KT 6000 SCT015 FEW030CB 28/20 Q1015 NOSIG");
+  assert.equal(L(cb).expected, false); assert.equal(L(cb, damp).expected, true);
+});
+test("each day carries its highest rain chance", () => {
+  assert.deepEqual(build({ wa: { body: readWa(waReply(now, { chance: () => 35 })), fetched: now } }).days.slice(0, 4).map(d => d.chance), [35, 35, 35, null]);
 });
 test("what the airport sees overrules the forecast's rain", () => {
   const wet = { body: readMet(metReply(now, { mm: () => 3 })), fetched: now }, dry = [metar("VOBG", 12.95, 77.67, now, 24)];
@@ -90,6 +97,10 @@ test("rain score: warned spell, missed spell, false alarm", () => {
   const row = (h, raining, line) => ({ obs: h * 3600, raining, line });
   assert.deepEqual(rainScore([row(0, 0, 0), row(1, 0, 1), row(2, 0, 1), row(3, 1, 1), row(4, 0, 0), row(5, 0, 0), row(6, 0, 0), row(7, 0, 0), row(8, 1, 0), row(9, 0, 0), row(10, 0, 0), row(11, 0, 1), row(23, 0, 0), row(24, 0, 0)]),
     { spells: 2, warned: 1, alerts: 2, falseAlerts: 1 });
+});
+test("report: warnings from the older rain rule do not count", () => {
+  const rows = from => [0, 1, 2, 3, 4].map(h => ({ station: "VOBL", obs: from + h * 3600, measured: 20, met: 20, wa: 20, raining: h === 4 ? 1 : 0, line: 1 }));
+  assert.equal(report(rows(RULE_SINCE - 86400)).rain.spells, 0); assert.equal(report(rows(RULE_SINCE)).rain.warned, 1);
 });
 test("report: median error and page", () => {
   const r = report([1, 2, 9].map((d, i) => ({ station: "VOBL", obs: i, measured: 20, met: 20 + d, wa: null, raining: 0, line: 0 })));

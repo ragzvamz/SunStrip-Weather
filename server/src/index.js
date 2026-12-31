@@ -1,6 +1,6 @@
 import { AIRPORTS, TEST_CITIES, area, covered } from "./places.js";
 import { fetchMet, fetchStations, fetchWa } from "./sources.js";
-import { compose, rainLine, tempAt } from "./weather.js";
+import { airportSees, compose, rainLine, rainSigns, tempAt } from "./weather.js";
 import { load, save } from "./store.js";
 import { page, report } from "./report.js";
 import { fetchPage, PAGE } from "./naqi.js";
@@ -91,7 +91,7 @@ async function tick(env, now) {
 
   const news = TEST_CITIES.filter(c => stations[c.station] && stations[c.station].t !== was[c.station]?.t)
     .map(c => ({ ...c, s: stations[c.station], place: area(stations[c.station].lat, stations[c.station].lon) }));
-  const samples = [];
+  const samples = [], rain = [];
   if (news.length) {
     const state = await load(env, news.flatMap(n => [`met:${n.place.id}`, `wa:${n.place.id}`]), now);
     let turns = 4; // forecasts read in one run, to stay inside the free processing limit
@@ -103,16 +103,20 @@ async function tick(env, now) {
       const wa = g.wa?.body, met = g.met?.body;
       samples.push([n.station, n.s.t, n.s.temp, met ? tempAt(met.hours, n.s.t) : null,
         wa && Math.abs(wa.at - n.s.t) <= 45 * 60 ? wa.temp : null, n.s.rain ? 1 : 0,
-        wa || met ? (rainLine(wa, met, n.s.t, set, false).expected ? 1 : 0) : null]);
+        wa || met ? (rainLine(wa, met, n.s.t, set, { ...n.s, rain: false }).expected ? 1 : 0) : null]);
+      const signs = rainSigns(met, n.s.t), soon = (wa?.hours ?? []).filter(h => h.chance !== null && h.t + HOUR > n.s.t && h.t < n.s.t + 12 * HOUR);
+      rain.push([n.station, n.s.t, met ? Math.round(signs.mm12 * 10) / 10 : null, soon.length ? Math.max(...soon.map(h => h.chance)) : null, airportSees(n.s, signs.mm6, set) ? 1 : 0]);
     }));
   }
   const more = [
     env.DB.prepare(`INSERT OR IGNORE INTO samples SELECT value->>0, value->>1, value->>2, value->>3, value->>4, value->>5, value->>6 FROM json_each(?)`).bind(JSON.stringify(samples)),
+    env.DB.prepare(`INSERT OR IGNORE INTO rainlog SELECT value->>0, value->>1, value->>2, value->>3, value->>4 FROM json_each(?)`).bind(JSON.stringify(rain)),
     status(env, now, errors),
   ];
   if (now % 86400 < RETRY) more.push( // once a day
     env.DB.prepare("DELETE FROM cache WHERE fetched < ? AND expires < ?").bind(now - 2 * 86400, now),
     env.DB.prepare("DELETE FROM samples WHERE obs < ?").bind(now - 60 * 86400),
+    env.DB.prepare("DELETE FROM rainlog WHERE obs < ?").bind(now - 60 * 86400),
     env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(new Date((now - 60 * 86400) * 1000).toISOString().slice(0, 10)));
   await save(env, entries, calls, now, more);
 }

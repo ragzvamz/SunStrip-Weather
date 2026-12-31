@@ -27,7 +27,7 @@ beforeEach(async () => {
   const read = now() - 900; // one fixed reading time, as an airport would send
   feeds = { "api.met.no": () => ok(metReply(now()), { "Last-Modified": "Thu, 24 Dec 2026 05:00:00 GMT" }), "api.weatherapi.com": () => ok(waReply(now())),
     "aviationweather.gov": () => ok(CITIES.map(([id, a, b]) => metar(id, a, b, read, 25))) };
-  await db.batch(["cache", "usage", "settings", "samples"].map(t => db.prepare(`DELETE FROM ${t}`)));
+  await db.batch(["cache", "usage", "settings", "samples", "rainlog"].map(t => db.prepare(`DELETE FROM ${t}`)));
 });
 const ask = async (p = "/v1/weather?lat=12.9716&lon=77.5946") => { const r = await mf.dispatchFetch("http://x" + p); const text = await r.text(); await new Promise(f => setTimeout(f, 60)); return { status: r.status, text, json: r.headers.get("content-type").includes("json") ? JSON.parse(text) : null }; };
 const tick = async t => { const w = await mf.getWorker(); await w.scheduled({ scheduledTime: new Date((t ?? now()) * 1000), cron: "*/10 * * * *" }); };

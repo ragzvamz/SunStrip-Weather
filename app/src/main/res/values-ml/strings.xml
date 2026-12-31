@@ -24,10 +24,12 @@
     <string name="estimate_note">പ്രവചനത്തിൽ നിന്ന്. വിമാനത്താവളത്തിലെ അളവ് ലഭ്യമല്ല.</string>
     <string name="high_low">↑ %1$s  ↓ %2$s</string>
     <string name="rain_now">ഇപ്പോൾ മഴ</string>
-    <string name="rain_until">മഴ, ഏകദേശം %1$s വരെ</string>
-    <string name="rain_likely">ഏകദേശം %1$s-ന് മഴ സാധ്യത</string>
-    <string name="rain_likely_short">മഴ സാധ്യത ~%1$s</string>
-    <string name="rain_soon">ഇപ്പോൾ മഴ സാധ്യത</string>
+    <string name="rain_soon">ഉടൻ മഴ സാധ്യത</string>
+    <string name="rain_morning">രാവിലെ മഴ സാധ്യത</string>
+    <string name="rain_afternoon">ഉച്ചയ്ക്ക് മഴ സാധ്യത</string>
+    <string name="rain_evening">വൈകിട്ട് മഴ സാധ്യത</string>
+    <string name="rain_night">രാത്രി മഴ സാധ്യത</string>
+    <string name="rain_likely">മഴ സാധ്യത</string>
     <string name="old">പഴയത്</string>
     <string name="no_data">ലോഡ് ചെയ്യാൻ തൊടുക</string>
     <string name="set_place">സ്ഥലം തിരഞ്ഞെടുക്കാൻ തൊടുക</string>

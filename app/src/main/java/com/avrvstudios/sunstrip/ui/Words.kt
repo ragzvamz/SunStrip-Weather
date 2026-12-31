@@ -72,10 +72,14 @@ object Words {
     /** The rain line, longest wording first. Empty if there is nothing to say. */
     fun rain(c: Context, w: Weather, now: Long): List<String> {
         val r = w.rainAt(now) ?: return emptyList()
-        if (r.now) return listOfNotNull(r.endsAt?.takeIf { it > now }?.let { c.getString(R.string.rain_until, hour(c, it)) }, c.getString(R.string.rain_now))
+        if (r.now) return listOf(c.getString(R.string.rain_now))
         val t = r.startsAt ?: return emptyList()
-        return if (t <= now + 600) listOf(c.getString(R.string.rain_soon))
-        else listOf(c.getString(R.string.rain_likely, hour(c, t)), c.getString(R.string.rain_likely_short, hour(c, t)))
+        // Forecasts miss the hour too often, so only the part of the day is named.
+        val part = when {
+            t <= now + 2 * 3600 -> return listOf(c.getString(R.string.rain_soon), c.getString(R.string.rain_likely))
+            else -> when (format(t, "H").toInt()) { in 5..11 -> R.string.rain_morning; in 12..15 -> R.string.rain_afternoon; in 16..19 -> R.string.rain_evening; else -> R.string.rain_night }
+        }
+        return listOf(c.getString(part), c.getString(R.string.rain_likely))
     }
 
     fun special(c: Context, n: Int) = c.getString(when (n) { Panchang.EKADASHI -> R.string.ekadashi; Panchang.PURNIMA -> R.string.purnima; else -> R.string.amavasya })

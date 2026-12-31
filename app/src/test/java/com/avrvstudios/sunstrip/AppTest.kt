@@ -91,7 +91,14 @@ class AppTest {
 
     @Test fun widgetWithRain() {
         store.saveWeather(sample(now, condition = "cloudy", rain = """{"expected":true,"now":false,"startsAt":${now + 4 * 3600},"chance":80}"""), now)
-        sizes.forEach { (w, h) -> assertTrue("no rain line at $w x $h", draw("rain-${w}x$h", w, h).any { it.text.startsWith("Rain likely ") }) }
+        sizes.forEach { (w, h) -> assertTrue("no rain line at $w x $h", draw("rain-${w}x$h", w, h).any { it.text.startsWith("Rain likely") }) }
+    }
+
+    @Test fun rainNamesAPartOfTheDay() {
+        val day = java.time.LocalDate.of(2026, 7, 6).atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond()
+        fun line(seen: Int, starts: Int) = Weather.parse(sample(day + seen * 3600, rain = """{"expected":true,"now":false,"startsAt":${day + starts * 3600L},"chance":null}""")).let { com.avrvstudios.sunstrip.ui.Words.rain(context, it, day + seen * 3600).first() }
+        assertEquals(listOf("Rain likely soon", "Rain likely in the afternoon", "Rain likely in the evening", "Rain likely tonight", "Rain likely in the morning"),
+            listOf(line(9, 10), line(9, 14), line(9, 18), line(16, 26), line(20, 31)))
     }
 
     @Test fun widgetWithLargeText() { RuntimeEnvironment.setFontScale(1.3f); store.saveWeather(sample(now, condition = "thunder"), now); all("large") }

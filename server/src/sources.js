@@ -83,6 +83,9 @@ export async function fetchWa(env, place, now) {
 // ---- Airport stations ----
 const wet = s => (s ?? "").split(/\s+/).some(w => /RA|DZ/.test(w) && !/^(VC|RE)/.test(w));
 
+// Airports add an outlook for the next 2 hours, such as "TEMPO 2000 TSRA".
+export const outlook = raw => /\s(TEMPO|BECMG)\s(?:(?!\bRMK\b).)*(RA|DZ|TS)/.test(raw ?? "");
+
 export function readStations(list) {
   const out = {};
   for (const m of list) {
@@ -92,6 +95,7 @@ export function readStations(list) {
     const e = x => Math.exp((17.625 * x) / (243.04 + x));
     out[m.icaoId] = {
       t, temp, lat, lon, alt: num(m.elev), rain: wet(m.wxString), thunder: /(^|\s)[-+]?TS/.test(m.wxString ?? ""),
+      near: /(^|\s)VCTS/.test(m.wxString ?? ""), storm: /\d{3}CB\b/.test(m.rawOb ?? ""), outlook: outlook(m.rawOb),
       hum: dew === null || dew > temp ? null : Math.round((100 * e(dew)) / e(temp)),
       wind: num(m.wspd) === null ? null : Math.round(m.wspd * 18.52) / 10, // knots to km/h
     };

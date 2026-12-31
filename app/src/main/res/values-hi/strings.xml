@@ -24,10 +24,12 @@
     <string name="estimate_note">पूर्वानुमान से। हवाई अड्डे की माप उपलब्ध नहीं है।</string>
     <string name="high_low">↑ %1$s  ↓ %2$s</string>
     <string name="rain_now">अभी बारिश</string>
-    <string name="rain_until">बारिश, करीब %1$s तक</string>
-    <string name="rain_likely">करीब %1$s बारिश संभव</string>
-    <string name="rain_likely_short">बारिश संभव ~%1$s</string>
-    <string name="rain_soon">अभी बारिश संभव</string>
+    <string name="rain_soon">जल्द बारिश संभव</string>
+    <string name="rain_morning">सुबह बारिश संभव</string>
+    <string name="rain_afternoon">दोपहर में बारिश संभव</string>
+    <string name="rain_evening">शाम को बारिश संभव</string>
+    <string name="rain_night">रात में बारिश संभव</string>
+    <string name="rain_likely">बारिश संभव</string>
     <string name="old">पुराना</string>
     <string name="no_data">लोड करने के लिए छुएँ</string>
     <string name="set_place">जगह चुनने के लिए छुएँ</string>

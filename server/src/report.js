@@ -1,6 +1,7 @@
 // The accuracy report. It compares each forecast with what the airport measured.
 import { TEST_CITIES } from "./places.js";
 const HOUR = 3600;
+export const RULE_SINCE = Date.UTC(2026, 11, 31, 12) / 1000; // the rain rule changed then, so earlier warnings do not count
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const r2 = v => (v === null ? null : Math.round(v * 100) / 100);
 
@@ -30,7 +31,7 @@ export function rainScore(rows) { // one city, oldest first
 export function report(rows) {
   const cities = TEST_CITIES.map(({ city, station }) => {
     const mine = rows.filter(r => r.station === station).sort((a, b) => a.obs - b.obs);
-    return { city, station, met: score(mine, "met"), weatherapi: score(mine, "wa"), rain: rainScore(mine) };
+    return { city, station, met: score(mine, "met"), weatherapi: score(mine, "wa"), rain: rainScore(mine.map(r => (r.obs < RULE_SINCE ? { ...r, line: null } : r))) };
   });
   const sum = k => cities.reduce((n, c) => n + c.rain[k], 0);
   return { met: score(rows, "met"), weatherapi: score(rows, "wa"),
@@ -45,7 +46,7 @@ export function page(r, days) {
 <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui;max-width:52rem;margin:2rem auto;padding:0 1rem}div{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.5rem;border-bottom:1px solid #8886;white-space:nowrap}small{opacity:.75}</style>
 <h1>Forecast against airport readings, last ${days} days</h1>
 <p><b>MET Norway:</b> typical error ${deg(r.met)}. ${verdict(r.met)}.<br><b>WeatherAPI.com:</b> typical error ${deg(r.weatherapi)}. ${verdict(r.weatherapi)}.<br>
-<b>Rain shown an hour ahead (goal 70%):</b> ${of(r.rain.warned, r.rain.spells)}.<br><b>Rain warnings followed by 12 dry hours:</b> ${of(r.rain.falseAlerts, r.rain.alerts)}.</p>
+<b>Rain shown an hour ahead (goal 70%):</b> ${of(r.rain.warned, r.rain.spells)}.<br><b>Rain warnings followed by 12 dry hours:</b> ${of(r.rain.falseAlerts, r.rain.alerts)}.<br><small>Rain is counted from 31 December 2026, when its rule changed.</small></p>
 <div><table><tr><th>City<th>MET Norway<th>WeatherAPI.com<th>Rain shown ahead<th>Readings</tr>
 ${r.cities.map(c => `<tr><td>${c.city}<td>${deg(c.met)} <small>${lean(c.met)}</small><td>${deg(c.weatherapi)} <small>${lean(c.weatherapi)}</small><td>${of(c.rain.warned, c.rain.spells)}<td>${c.met.readings}</tr>`).join("\n")}
 </table></div><p><small>Typical error is the median difference from the airport thermometer, at the airport itself.</small></p></html>`;

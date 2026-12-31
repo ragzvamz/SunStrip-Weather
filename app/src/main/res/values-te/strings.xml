@@ -24,10 +24,12 @@
     <string name="estimate_note">అంచనా నుండి. విమానాశ్రయ కొలత అందుబాటులో లేదు.</string>
     <string name="high_low">↑ %1$s  ↓ %2$s</string>
     <string name="rain_now">ఇప్పుడు వర్షం</string>
-    <string name="rain_until">వర్షం, సుమారు %1$s వరకు</string>
-    <string name="rain_likely">సుమారు %1$sకు వర్షం రావచ్చు</string>
-    <string name="rain_likely_short">వర్షం రావచ్చు ~%1$s</string>
-    <string name="rain_soon">ఇప్పుడు వర్షం రావచ్చు</string>
+    <string name="rain_soon">త్వరలో వర్షం రావచ్చు</string>
+    <string name="rain_morning">ఉదయం వర్షం రావచ్చు</string>
+    <string name="rain_afternoon">మధ్యాహ్నం వర్షం రావచ్చు</string>
+    <string name="rain_evening">సాయంత్రం వర్షం రావచ్చు</string>
+    <string name="rain_night">రాత్రి వర్షం రావచ్చు</string>
+    <string name="rain_likely">వర్షం రావచ్చు</string>
     <string name="old">పాతది</string>
     <string name="no_data">లోడ్ చేయడానికి నొక్కండి</string>
     <string name="set_place">ప్రదేశం ఎంచుకోవడానికి నొక్కండి</string>

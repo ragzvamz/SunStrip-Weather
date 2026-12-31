@@ -26,10 +26,12 @@
     <string name="estimate_note">From the forecast. No airport reading is available.</string>
     <string name="high_low">H %1$s  L %2$s</string>
     <string name="rain_now">Raining now</string>
-    <string name="rain_until">Raining, until about %1$s</string>
-    <string name="rain_likely">Rain likely around %1$s</string>
-    <string name="rain_likely_short">Rain likely ~%1$s</string>
-    <string name="rain_soon">Rain likely now</string>
+    <string name="rain_soon">Rain likely soon</string>
+    <string name="rain_morning">Rain likely in the morning</string>
+    <string name="rain_afternoon">Rain likely in the afternoon</string>
+    <string name="rain_evening">Rain likely in the evening</string>
+    <string name="rain_night">Rain likely tonight</string>
+    <string name="rain_likely">Rain likely</string>
     <string name="old">Old</string>
     <string name="no_data">Tap to load</string>
     <string name="set_place">Tap to choose a place</string>

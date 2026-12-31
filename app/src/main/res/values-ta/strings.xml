@@ -24,10 +24,12 @@
     <string name="estimate_note">முன்னறிவிப்பிலிருந்து. விமான நிலைய அளவீடு இல்லை.</string>
     <string name="high_low">↑ %1$s  ↓ %2$s</string>
     <string name="rain_now">இப்போது மழை</string>
-    <string name="rain_until">மழை, சுமார் %1$s வரை</string>
-    <string name="rain_likely">சுமார் %1$s மழை வரலாம்</string>
-    <string name="rain_likely_short">மழை வரலாம் ~%1$s</string>
-    <string name="rain_soon">இப்போது மழை வரலாம்</string>
+    <string name="rain_soon">விரைவில் மழை வரலாம்</string>
+    <string name="rain_morning">காலையில் மழை வரலாம்</string>
+    <string name="rain_afternoon">மதியம் மழை வரலாம்</string>
+    <string name="rain_evening">மாலையில் மழை வரலாம்</string>
+    <string name="rain_night">இரவில் மழை வரலாம்</string>
+    <string name="rain_likely">மழை வரலாம்</string>
     <string name="old">பழையது</string>
     <string name="no_data">ஏற்றத் தட்டவும்</string>
     <string name="set_place">இடத்தைத் தேர்வுசெய்யத் தட்டவும்</string>

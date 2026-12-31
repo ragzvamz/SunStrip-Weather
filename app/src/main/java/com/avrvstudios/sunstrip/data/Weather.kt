@@ -8,7 +8,7 @@ data class Weather(
     val condition: String?, val high: Double?, val low: Double?, val rain: Rain?, val air: Air?,
     val hours: List<Hour>, val days: List<Day>, val forecastAt: Long, val credits: List<String>,
 ) {
-    data class Rain(val now: Boolean, val startsAt: Long?, val endsAt: Long? = null)
+    data class Rain(val now: Boolean, val startsAt: Long?)
     /** [station] is the official monitor behind the numbers, or null for an estimate. */
     data class Air(val pm25: Double?, val aqi: Int, val rating: String, val at: Long, val station: String?, val km: Int)
     data class Day(val date: String, val high: Double, val low: Double, val condition: String?, val chance: Int?)
@@ -36,7 +36,7 @@ data class Weather(
                 stationKm = now.obj("station")?.optInt("km"), condition = now.text("condition"),
                 high = days.firstOrNull()?.high, low = days.firstOrNull()?.low, days = days,
                 rain = j.obj("rain")?.takeIf { it.getBoolean("expected") }
-                    ?.let { Rain(it.getBoolean("now"), if (it.isNull("startsAt")) null else it.getLong("startsAt"), it.double("endsAt")?.toLong()) },
+                    ?.let { Rain(it.getBoolean("now"), if (it.isNull("startsAt")) null else it.getLong("startsAt")) },
                 air = j.obj("air")?.let { a -> a.getJSONObject("india").let { 
                     val s = a.obj("station")
                     Air(a.double("pm25"), it.getInt("value"), it.getString("rating"), a.optLong("at"), s?.text("name"), s?.optInt("km") ?: 0)

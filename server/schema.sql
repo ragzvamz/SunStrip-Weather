@@ -16,3 +16,8 @@ CREATE TABLE IF NOT EXISTS samples (
   met REAL, wa REAL, raining INTEGER NOT NULL, line INTEGER,
   PRIMARY KEY (station, obs)
 ) WITHOUT ROWID;
+-- What each rain signal said at the test cities, so that the rain rule can be tuned later.
+CREATE TABLE IF NOT EXISTS rainlog (
+  station TEXT NOT NULL, obs INTEGER NOT NULL, mm REAL, chance INTEGER, airport INTEGER NOT NULL,
+  PRIMARY KEY (station, obs)
+) WITHOUT ROWID;

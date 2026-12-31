@@ -24,10 +24,12 @@
     <string name="estimate_note">ಮುನ್ಸೂಚನೆಯಿಂದ. ವಿಮಾನ ನಿಲ್ದಾಣದ ಅಳತೆ ಲಭ್ಯವಿಲ್ಲ.</string>
     <string name="high_low">↑ %1$s  ↓ %2$s</string>
     <string name="rain_now">ಈಗ ಮಳೆ</string>
-    <string name="rain_until">ಮಳೆ, ಸುಮಾರು %1$s ವರೆಗೆ</string>
-    <string name="rain_likely">ಸುಮಾರು %1$s ಕ್ಕೆ ಮಳೆ ಸಾಧ್ಯತೆ</string>
-    <string name="rain_likely_short">ಮಳೆ ಸಾಧ್ಯತೆ ~%1$s</string>
-    <string name="rain_soon">ಈಗ ಮಳೆ ಸಾಧ್ಯತೆ</string>
+    <string name="rain_soon">ಶೀಘ್ರದಲ್ಲೇ ಮಳೆ ಸಾಧ್ಯತೆ</string>
+    <string name="rain_morning">ಬೆಳಿಗ್ಗೆ ಮಳೆ ಸಾಧ್ಯತೆ</string>
+    <string name="rain_afternoon">ಮಧ್ಯಾಹ್ನ ಮಳೆ ಸಾಧ್ಯತೆ</string>
+    <string name="rain_evening">ಸಂಜೆ ಮಳೆ ಸಾಧ್ಯತೆ</string>
+    <string name="rain_night">ರಾತ್ರಿ ಮಳೆ ಸಾಧ್ಯತೆ</string>
+    <string name="rain_likely">ಮಳೆ ಸಾಧ್ಯತೆ</string>
     <string name="old">ಹಳೆಯದು</string>
     <string name="no_data">ಲೋಡ್ ಮಾಡಲು ಒತ್ತಿ</string>
     <string name="set_place">ಸ್ಥಳ ಆರಿಸಲು ಒತ್ತಿ</string>
