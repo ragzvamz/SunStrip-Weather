@@ -21,16 +21,11 @@ def air():
         r=get("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py",params=dict(station=s,data="metar",year1=A.year,month1=A.month,day1=A.day,year2=B.year,month2=B.month,day2=B.day+1,tz="Etc/UTC",format="onlycomma",latlon="no",missing="empty",trace="empty"))
         t=r.text if r else ""; print(s,"metar lines",t.count("\n"),flush=True); out.write(t); time.sleep(5)
     out.close()
-    out=gzip.open("data/taf.gz","wt")
-    for s in S:
-        r=get("https://mesonet.agron.iastate.edu/cgi-bin/request/taf.py",params=dict(station=s,sts=f"{A}T00:00Z",ets=f"{B}T23:59Z",fmt="csv",tz="UTC"))
-        t=r.text if r else ""; print(s,"taf lines",t.count("\n"),t[:300].replace("\n","|"),flush=True); out.write(t); time.sleep(5)
-    out.close()
 if PART=='air': air(); sys.exit()
 T0=time.time()
 def one(a):
     day,run,step=a; st="oper" if run in(0,12) else "scda"
-    base=f"https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/{day:%Y%m%d}/{run:02d}z/ifs/0p25/{st}/{day:%Y%m%d}{run:02d}0000-{step}h-{st}-fc"
+    base=f"https://storage.googleapis.com/ecmwf-open-data/{day:%Y%m%d}/{run:02d}z/ifs/0p25/{st}/{day:%Y%m%d}{run:02d}0000-{step}h-{st}-fc"
     r=get(base+".index")
     if not r: return None
     m=[j for j in map(json.loads,r.text.splitlines()) if j["param"]=="tp"]
