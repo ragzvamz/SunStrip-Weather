@@ -4,21 +4,29 @@ import kotlin.math.ceil
 
 /**
  * Decides what fits, so that nothing is ever cut. Temperature, sky strip, date and time always
- * show. The rest is added in order of importance while there is room.
+ * show. The rest is added in order of importance while there is room. Air quality and the Hindu
+ * calendar come before the hours and days, and share a row on wide widgets, so that neither
+ * pushes the other out.
  */
 data class Plan(
     val wide: Boolean, val pad: Int, val temp: Int, val strip: Int,
-    val second: Boolean, val condition: Boolean, val kind: Boolean, val kindBeside: Boolean, val place: Boolean,
-    /** Lines of the Hindu calendar. */
-    val calendar: Int, val air: Boolean, val hours: Int, val days: Int,
+    val second: Boolean, val condition: Boolean, val place: Boolean,
+    val air: Boolean,
+    /** Lines of the Hindu calendar, and whether they stand beside the air quality. */
+    val calendar: Int, val shared: Boolean,
+    /** One more line, with the lunar day. */
+    val lunar: Boolean, val hours: Int, val days: Int,
 ) {
     /** What there is to show, and how tall the script of the language is. */
-    data class Wish(val rain: Boolean, val air: Boolean, val hours: Boolean, val days: Boolean = hours, val calendar: Int = 0, val leading: Float = LATIN)
+    data class Wish(val rain: Boolean, val air: Boolean, val hours: Boolean, val days: Boolean = hours, val calendar: Boolean = false, val leading: Float = LATIN)
 
     companion object {
         const val SMALL = 12
         const val TEXT = 14
         const val SYMBOL = 22
+        /** A colour scale, and the space around it. */
+        const val BAR = 9
+        const val GAP = 4
         /** Height of a line for each unit of text size. Indian scripts reach further up and down. */
         const val LATIN = 1.36f
         const val INDIC = 1.75f
@@ -34,38 +42,46 @@ data class Plan(
             val pad = if (h < 170) 10 else 14
             val text = line(TEXT, scale, wish.leading)
             val small = line(SMALL, scale, wish.leading)
-            val strip = if (h / scale < 120) 20 else if (h < 170) 28 else 40
+            val strip = if (h / scale < 140) 22 else if (h < 170) 30 else 40
             var left = h - 2 * pad - strip - 4 - small
             val row = 2 * small + SYMBOL + 6 // a row of hours or days
-            val largest = if (wide && h in 200..260) 38 else 46 // leaves room for the hours
-            // The temperature is the largest item, and gives way first when the text size is large.
-            // It is only digits, so it never needs the taller lines.
-            val temp = listOf(46, 38, 32, 26, 20).filter { it <= largest }.first { it == 20 || (line(it, scale) <= left * (if (h < 200) 0.62f else 0.40f) && (!wish.rain || line(it, scale) + text <= left)) || (wide && line(it, scale) <= left) }
-            // Two lines may stand beside the temperature on wide widgets.
-            val beside = if (!wide) 0 else if (2 * text <= maxOf(line(temp, scale), minOf(left, line(temp, scale) + 8))) 2 else 1
-            left -= if (wide) maxOf(line(temp, scale), beside * text) else line(temp, scale)
-
+            val gauge = small + BAR + GAP
             fun take(height: Int): Boolean = (left >= height).also { if (it) left -= height }
             fun rows(has: Boolean, width: Int, most: Int) = if (has && take(row)) ((w - 2 * pad) / (width * scale)).toInt().coerceIn(2, most) else 0
-            fun calendar(): Int { var n = 0; while (n < wish.calendar && take(small)) n++; return n }
+
             if (wide) {
-                val calendar = calendar()
-                val air = wish.air && take(text + 2)
+                val shared = wish.air && wish.calendar && w - 2 * pad >= 270 * scale
+                val pair = 2 * small + 2
+                val both = if (shared) maxOf(pair, gauge) else (if (wish.air) gauge else 0) + (if (wish.calendar) pair else 0)
+                // The temperature gives way first. It is only digits, so it never needs the taller lines.
+                val sizes = listOf(46, 38, 32, 26).filter { it <= if (h in 200..260) 38 else 46 }
+                fun fits(it: Int, more: Int) = maxOf(line(it, scale), text) + more <= left
+                val temp = listOf(both, if (wish.air) gauge else small, 0).firstNotNullOfOrNull { more -> sizes.firstOrNull { fits(it, more) } } ?: 20
+                // Two lines may stand beside the temperature.
+                val spare = listOf(both, gauge, 0).firstOrNull { fits(temp, it) } ?: 0
+                val beside = if (2 * text <= maxOf(line(temp, scale), minOf(left - spare, line(temp, scale) + 8))) 2 else 1
+                left -= maxOf(line(temp, scale), beside * text)
+                val together = shared && take(both)
+                val air = together || wish.air && take(gauge)
+                val calendar = if (together) 2 else if (!wish.calendar) 0 else if (take(pair)) 2 else if (take(small)) 1 else 0
+                val lunar = calendar == 2 && take(small)
                 val hours = rows(wish.hours, 46, 7)
                 val days = rows(wish.days && hours > 0, 46, 7)
-                return Plan(true, pad, temp, strip + grow(left), beside == 2 || wish.rain, beside == 2 || !wish.rain, true, true, true, calendar, air, hours, days)
+                return Plan(true, pad, temp, strip + grow(left), beside == 2 || wish.rain, beside == 2 || !wish.rain, true, air, calendar, together, lunar, hours, days)
             }
-            val second = take(text) // rain, or else high and low
-            val calendar = calendar()
+            val temp = listOf(46, 38, 32, 26, 20).first { it == 20 || line(it, scale) <= left * (if (h < 200) 0.55f else 0.36f) && (!wish.rain || line(it, scale) + text <= left) }
+            left -= line(temp, scale)
+            val rain = wish.rain && take(text)
+            val air = wish.air && take(gauge)
+            var calendar = 0
+            while (wish.calendar && calendar < 2 && take(small + 1)) calendar++
+            val second = rain || !wish.rain && take(text) // rain, or else high and low
             val condition = take(text)
-            // "Measured" or "Estimate" stands beside the temperature where the width allows.
-            val besideFits = (temp * 1.55f + 62) * scale <= w - 2 * pad && line(temp, scale) >= small
-            val kind = besideFits || take(small)
             val place = take(small)
-            val air = wish.air && take(2 * small + 2)
+            val lunar = calendar == 2 && take(small)
             val hours = rows(wish.hours, 42, 5)
             val days = rows(wish.days && hours > 0, 42, 5)
-            return Plan(false, pad, temp, strip + grow(left), second, condition, kind, besideFits, place, calendar, air, hours, days)
+            return Plan(false, pad, temp, strip + grow(left), second, condition, place, air, calendar, false, lunar, hours, days)
         }
     }
 }

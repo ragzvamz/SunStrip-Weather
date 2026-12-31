@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { area, covered, km } from "../src/places.js";
 import { readMet, readStations, readWa } from "../src/sources.js";
-import { DEFAULTS, compose, fromMet, fromWa, indiaAqi, usAqi, nearestStation, rainLine, tempAt } from "../src/weather.js";
+import { DEFAULTS, compose, fromMet, fromWa, indiaAqi, nearestStation, rainLine, tempAt } from "../src/weather.js";
 import { rainScore, report, page } from "../src/report.js";
+import { dustOf, nearest, readPage, readTime } from "../src/naqi.js";
 import { metReply, waReply, metar } from "./fake.js";
 
 const now = Date.parse("2026-12-24T12:30:00Z") / 1000; // 6 pm in India
@@ -16,11 +17,9 @@ test("a position becomes an area about 11 km wide", () => {
   assert.ok(covered(12.97, 77.59)); assert.ok(!covered(51.5, -0.1));
   assert.ok(Math.abs(km({ lat: 12.97, lon: 77.59 }, { lat: 13.1989, lon: 77.7068 }) - 28.4) < 0.5);
 });
-test("air quality steps match India's and the US tables", () => {
+test("air quality steps match India's table", () => {
   for (const [pm, v, r] of [[0, 0, "good"], [30, 50, "good"], [60, 100, "satisfactory"], [90, 200, "moderate"], [120, 300, "poor"], [250, 400, "very_poor"], [900, 500, "severe"]])
     assert.deepEqual(indiaAqi(pm), { value: v, rating: r });
-  for (const [pm, v, r] of [[9, 50, "good"], [35.4, 100, "moderate"], [55.4, 150, "unhealthy_sensitive"], [125.4, 200, "unhealthy"], [225.4, 300, "very_unhealthy"], [900, 500, "hazardous"]])
-    assert.deepEqual(usAqi(pm), { value: v, rating: r });
 });
 test("condition words", () => {
   assert.equal(fromMet("heavyrainshowersandthunder_day"), "thunder"); assert.equal(fromMet("lightrainshowers_night"), "light_rain");
@@ -96,4 +95,29 @@ test("report: median error and page", () => {
   const r = report([1, 2, 9].map((d, i) => ({ station: "VOBL", obs: i, measured: 20, met: 20 + d, wa: null, raining: 0, line: 0 })));
   assert.deepEqual(r.met, { readings: 3, error: 2, lean: 4 }); assert.equal(r.weatherapi.error, null);
   assert.match(page(r, 7), /Meets the 2°C goal/); assert.match(page(report([]), 7), /Waiting for data/);
+});
+const row = (station, id, v, o = {}) => ({ station, last_update: "24-12-2026 17:00:00", latitude: "12.95", longitude: "77.60", pollutant_id: id, avg_value: String(v), ...o });
+const full = (name, pm, pm10, o) => [row(name, "PM2.5", pm, o), row(name, "PM10", pm10, o), row(name, "NO2", 20, o), row(name, "CO", "NA", o)];
+const pages = (...rows) => [readPage({ total: rows.length, records: rows })];
+test("NAQI is the highest index at the nearest station", () => {
+  assert.equal(readTime("24-12-2026 17:00:00"), now - 3600); assert.equal(readTime("NA"), null);
+  const far = { latitude: "13.05", longitude: "77.70" }, p = pages(...full("Near, Bengaluru - KSPCB", 84, 97), ...full("Far", 300, 300, far));
+  const a = build({ naqi: p }).air;
+  assert.deepEqual(a, { pm25: 50.4, at: now - 3600, estimated: false, main: "PM10", station: { name: "Near, Bengaluru", km: 6 }, india: { value: 97, rating: "satisfactory" } });
+  assert.ok(build({ naqi: p }).credits.some(c => /CPCB/.test(c.name)));
+});
+test("a station that cannot give a NAQI is passed over", () => {
+  const far = { latitude: "13.05", longitude: "77.70" }, good = full("Good", 120, 60, far);
+  assert.equal(nearest(place, pages(row("Two", "PM2.5", 10), row("Two", "NO2", 10), ...good), now).name, "Good"); // only two pollutants
+  assert.equal(nearest(place, pages(row("Gas", "SO2", 10), row("Gas", "NO2", 10), row("Gas", "CO", 10), ...good), now).name, "Good"); // no dust
+  assert.equal(nearest(place, pages(...full("Old", 10, 10, { last_update: "24-12-2026 09:00:00" }), ...good), now).name, "Good");
+  assert.equal(nearest(place, pages(...full("Away", 10, 10, { latitude: "14.5" })), now), null);
+  const [a, b, c] = full("Split", 40, 60); // its rows fall on two pages
+  assert.equal(nearest(place, [...pages(a), ...pages(b, c)], now).value, 60);
+});
+test("an index turns back into its PM2.5", () => { for (const pm of [0, 12, 30, 45, 60, 75, 100, 200, 300]) assert.ok(Math.abs(dustOf(indiaAqi(pm).value) - pm) < 1.4, `${pm}`); });
+test("without a station, the estimate uses the whole day and coarse dust", () => {
+  const w = readWa(waReply(now)); w.hours.forEach((h, i) => { h.pm = i % 2 ? 20 : 40; h.pm10 = 150; });
+  const a = build({ wa: { body: w, fetched: now } }).air;
+  assert.equal(a.estimated, true); assert.equal(a.pm25, 30); assert.equal(a.main, "PM10"); assert.equal(a.india.value, 133);
 });

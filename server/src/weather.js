@@ -1,5 +1,6 @@
 // Turns cached source data into the one reply that the widget reads. No network here.
 import { km } from "./places.js";
+import { nearest, rate } from "./naqi.js";
 const HOUR = 3600, r1 = v => (v === null || v === undefined ? null : Math.round(v * 10) / 10);
 
 export const DEFAULTS = {
@@ -38,9 +39,19 @@ const scale = (steps, names) => pm => {
 // India: National AQI (CPCB). The top step has no official end; 380 is the figure in common use.
 export const indiaAqi = scale([[0, 30, 0, 50], [30, 60, 50, 100], [60, 90, 100, 200], [90, 120, 200, 300], [120, 250, 300, 400], [250, 380, 400, 500]],
   ["good", "satisfactory", "moderate", "poor", "very_poor", "severe"]);
-// United States: EPA, 2024 steps.
-export const usAqi = scale([[0, 9, 0, 50], [9, 35.4, 50, 100], [35.4, 55.4, 100, 150], [55.4, 125.4, 150, 200], [125.4, 225.4, 200, 300], [225.4, 325.4, 300, 500]],
-  ["good", "moderate", "unhealthy_sensitive", "unhealthy", "very_unhealthy", "hazardous"]);
+const dustAqi = scale([[0, 50, 0, 50], [50, 100, 50, 100], [100, 250, 100, 200], [250, 350, 200, 300], [350, 430, 300, 400], [430, 510, 400, 500]], ["good", "satisfactory", "moderate", "poor", "very_poor", "severe"]); // PM10
+// NAQI judges a whole day of air, so an estimate also takes the day's mean where the hours are known.
+function dayMean(w, key, now) {
+  const day = w.hours.filter(h => h[key] !== null && h[key] !== undefined && h.t > now - 24 * HOUR && h.t < now + 12 * HOUR).slice(0, 24).map(h => h[key]);
+  return day.length >= 18 ? day.reduce((a, b) => a + b, 0) / day.length : w[key] ?? null;
+}
+export function airOf(place, w, naqi, now) {
+  const s = nearest(place, naqi ?? [], now), pm = w ? dayMean(w, "pm", now) : null, coarse = w ? dayMean(w, "pm10", now) : null;
+  if (s) return { pm25: r1(s.pm ?? pm), at: s.at, estimated: false, main: s.main, station: { name: s.name, km: Math.round(s.km) }, india: { value: s.value, rating: rate(s.value) } };
+  if (pm === null) return null;
+  const a = indiaAqi(pm), b = coarse === null ? a : dustAqi(coarse);
+  return { pm25: r1(pm), at: w.at, estimated: true, main: b.value > a.value ? "PM10" : "PM2.5", station: null, india: b.value > a.value ? b : a };
+}
 
 // ---- Temperature ----
 export function tempAt(hours, t) {
@@ -112,7 +123,7 @@ function daily(hours, name, offset, now, wa, chances) {
 }
 
 // ---- The reply ----
-export function compose({ place, met, wa, stations, now, offset, set }) {
+export function compose({ place, met, wa, stations, naqi, now, offset, set }) {
   const main = met?.body ?? wa?.body;
   if (!main) return null;
   const isMet = !!met, name = h => (isMet ? fromMet(h.sym) : fromWa(h.code));
@@ -136,10 +147,11 @@ export function compose({ place, met, wa, stations, now, offset, set }) {
     const c = (w?.hours ?? []).filter(h => Math.abs(h.t - t) < HOUR && h.chance !== null).map(h => h.chance);
     return c.length ? Math.max(...c) : null;
   };
-  const credits = [];
+  const air = airOf(place, w, naqi, now), credits = [];
   if (isMet) credits.push({ name: "MET Norway", url: "https://api.met.no/" });
   if (w) credits.push({ name: "WeatherAPI.com", url: "https://www.weatherapi.com/" });
   if (use) credits.push({ name: "NOAA Aviation Weather Center", url: "https://aviationweather.gov/" });
+  if (air?.station) credits.push({ name: "CPCB, data.gov.in", url: "https://www.data.gov.in/" });
   return {
     v: 1, area: place.id, generatedAt: now,
     now: {
@@ -148,7 +160,7 @@ export function compose({ place, met, wa, stations, now, offset, set }) {
       condition, humidity: use?.hum ?? cur.hum, wind: use?.wind ?? cur.wind,
     },
     rain: rainLine(w, met && now - met.fetched < 6 * HOUR ? met.body : null, now, set, !!use?.rain),
-    air: w && w.pm !== null ? { pm25: r1(w.pm), at: w.at, estimated: true, india: indiaAqi(w.pm), us: usAqi(w.pm) } : null,
+    air,
     hours: hours.filter(h => h.span === 1 && h.t + HOUR > now).slice(0, 24)
       .map(h => ({ t: h.t, temp: r1(h.temp), condition: name(h), chance: chance(h.t) })),
     days, forecast: { source: isMet ? "met" : "weatherapi", fetchedAt: (met ?? wa).fetched }, credits,

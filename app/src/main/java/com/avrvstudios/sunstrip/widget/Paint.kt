@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -20,56 +21,99 @@ object SkyPainter {
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     private fun wet(c: String?) = c in setOf("light_rain", "rain", "heavy_rain", "thunder")
 
-    /** A stretch of the Sun's path: a good time, or a bad one. */
-    data class Band(val from: Float, val to: Float, val good: Boolean)
-
     private fun canvas(w: Float, h: Float, density: Float): Pair<Bitmap, Canvas> {
         val b = Bitmap.createBitmap((w * density).toInt().coerceAtLeast(1), (h * density).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         return b to Canvas(b).apply { scale(density, density) }
     }
 
-    private class Track(val w: Float, val h: Float) {
-        val r = h * 0.24f
-        // The body stays whole at both edges. Its path is an arc, highest halfway.
-        val margin = r * 1.75f
-        fun x(f: Float) = margin + (w - 2 * margin) * f
-        fun y(f: Float) = h * 0.61f - h * 0.17f * sin(Math.PI * f).toFloat()
-        fun line(from: Float, to: Float, steps: Int) = Path().apply { for (i in 0..steps) { val f = from + (to - from) * i / steps; if (i == 0) moveTo(x(f), y(f)) else lineTo(x(f), y(f)) } }
+    /**
+     * The path in the sky: half an oval that stands on the horizon. Like the real Sun, the body covers
+     * equal angles in equal times, so it climbs fast after rising and is highest halfway to its setting.
+     */
+    private class Track(w: Float, h: Float) {
+        val r = h * 0.2f
+        val horizon = h - r * 1.65f
+        private val rise = horizon - r * 1.65f
+        private val middle = w / 2
+        private val reach = w / 2 - r * 1.7f
+        val left = middle - reach
+        val right = middle + reach
+        fun x(f: Float) = middle - reach * cos(Math.PI * f).toFloat()
+        fun y(f: Float) = horizon - rise * sin(Math.PI * f).toFloat()
+        fun line(from: Float, to: Float) = Path().apply { for (i in 0..40) { val f = from + (to - from) * i / 40; if (i == 0) moveTo(x(f), y(f)) else lineTo(x(f), y(f)) } }
     }
 
     /**
-     * The path and the stars, in one colour. The strip has no background of its own, so the widget
-     * tints this layer with the style's text colour, which the phone switches between light and dark.
+     * The horizon, the path and the stars, in one colour. The part already covered is solid, and what
+     * is left is dotted. The strip has no background of its own, so the widget tints this layer with
+     * the style's text colour, which the phone switches between light and dark.
      */
     fun path(w: Float, h: Float, density: Float, scene: Sky.Scene): Bitmap {
         val (bmp, c) = canvas(w, h, density)
         val t = Track(w, h)
-        if (scene.body != Sky.Body.SUN) stars(c, w, h, if (scene.body == Sky.Body.MOON) t.x(scene.x.toFloat()) else -100f, t.r * 1.6f)
-        c.drawPath(t.line(0f, 1f, 40), Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; strokeCap = Paint.Cap.ROUND; color = 0x8CFFFFFF.toInt() })
+        val f = scene.x.toFloat()
+        if (scene.body != Sky.Body.SUN) stars(c, w, t.horizon - 2f, t.x(f), t.r * 1.7f)
+        fun pen(width: Float, alpha: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = width; strokeCap = Paint.Cap.ROUND; color = ColorUtils.setAlphaComponent(Color.WHITE, alpha) }
+        c.drawLine(t.left - t.r, t.horizon, t.right + t.r, t.horizon, pen(1f, 80))
+        c.drawPath(t.line(f, 1f), pen(1.6f, 130).apply { pathEffect = DashPathEffect(floatArrayOf(0.1f, 4f), 0f) })
+        if (f > 0) c.drawPath(t.line(0f, f), pen(2f, 225))
         return bmp
     }
 
-    /** The Sun or Moon with the weather over it, and the calendar's good and bad times. */
-    fun body(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?, plain: Boolean = false, bands: List<Band> = emptyList()): Bitmap {
+    /** The Sun or Moon with the weather over it. Before it rises, it waits on the horizon, half seen. */
+    fun body(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?, plain: Boolean = false): Bitmap {
         val (bmp, c) = canvas(w, h, density)
         val t = Track(w, h)
-        // Good times are a solid green line, bad ones a broken red line, so colour is not the only sign.
-        for (b in bands) for (edge in listOf(true, false)) c.drawPath(t.line(b.from, b.to, 12), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = if (edge) 6f else 4f
-            color = if (edge) Color.WHITE else if (b.good) 0xFF14804A.toInt() else 0xFFC62828.toInt()
-            if (!edge && !b.good) pathEffect = DashPathEffect(floatArrayOf(4f, 2.5f), 0f)
-        })
-        val x = t.x(scene.x.toFloat())
-        val y = t.y(scene.x.toFloat())
+        val f = scene.x.toFloat()
+        val x = t.x(f)
+        val y = t.y(f)
         val low = ((abs(scene.x - 0.5) * 2 - 0.6) / 0.4).coerceIn(0.0, 1.0).toFloat() // 1 at the horizon
+        val glow = if (plain) 0f else minOf(y, h - y, t.r * 2.4f)
         when (scene.body) {
-            Sky.Body.SUN -> sun(c, x, y, t.r, low, if (plain) 0f else minOf(y, h - y))
-            Sky.Body.MOON -> moon(c, x, y, t.r, scene.phase, glow = if (plain) 0f else minOf(y, h - y))
-            Sky.Body.STARS -> Unit
+            Sky.Body.SUN -> sun(c, x, y, t.r, low, glow)
+            Sky.Body.MOON -> moon(c, x, y, t.r, scene.phase, glow = glow)
+            Sky.Body.STARS -> if (scene.next != null) {
+                val layer = c.saveLayerAlpha(null, 120)
+                if (scene.next == Sky.Body.MOON) moon(c, x, y, t.r, scene.phase) else sun(c, x, y, t.r, 1f, 0f)
+                c.restoreToCount(layer)
+            }
         }
         val shift = if (x > w - t.r * 3.2f) -t.r * 0.55f else t.r * 0.55f
-        weather(c, if (scene.body == Sky.Body.STARS) w / 2 else x + shift, y + t.r * 0.45f, t.r, condition, grey = true)
+        weather(c, if (scene.body == Sky.Body.STARS) w / 2 else x + shift, if (scene.body == Sky.Body.STARS) t.horizon - t.r else y + t.r * 0.45f, t.r, condition, grey = true)
         return bmp
+    }
+
+    // The six steps of India's scale take equal parts of the bar, in the colours of the official one.
+    private val SCALE = intArrayOf(0xFF2E9E5B.toInt(), 0xFF8CBF3F.toInt(), 0xFFF2B92B.toInt(), 0xFFEB8A2F.toInt(), 0xFFD9443A.toInt(), 0xFF8B1E3F.toInt())
+    private val AQI = listOf(0, 50, 100, 200, 300, 400, 500)
+    private val DUST = listOf(0, 30, 60, 90, 120, 250, 380)
+    fun along(v: Double, dust: Boolean): Float {
+        val steps = if (dust) DUST else AQI
+        val i = (1..6).firstOrNull { v <= steps[it] } ?: return 1f
+        return ((i - 1 + (v - steps[i - 1]) / (steps[i] - steps[i - 1])) / 6).toFloat()
+    }
+
+    /** A bar from green through amber to red, with a mark at the reading. */
+    fun gauge(w: Float, h: Float, density: Float, at: Float): Bitmap {
+        val (bmp, c) = canvas(w, h, density)
+        val bar = RectF(1f, h * 0.2f, w - 1f, h * 0.8f)
+        val spots = FloatArray(6) { (it + 0.5f) / 6 }
+        c.drawRoundRect(bar, bar.height() / 2, bar.height() / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(bar.left, 0f, bar.right, 0f, SCALE, spots, Shader.TileMode.CLAMP) })
+        val x = (bar.left + bar.width() * at).coerceIn(3.2f, w - 3.2f)
+        c.drawRoundRect(RectF(x - 3.2f, 0f, x + 3.2f, h), 3.2f, 3.2f, fill(Color.WHITE))
+        c.drawRoundRect(RectF(x - 1.8f, 1.4f, x + 1.8f, h - 1.4f), 1.8f, 1.8f, fill(0xFF14183A.toInt()))
+        return bmp
+    }
+
+    /** A tick for the good time, a cross for the bad one, so that colour is not the only sign. */
+    fun mark(size: Float, density: Float, good: Boolean): Bitmap {
+        val (b, c) = canvas(size, size, density)
+        c.scale(size / 16, size / 16)
+        c.drawCircle(8f, 8f, 7.5f, fill(if (good) 0xFF1B8A53.toInt() else 0xFFD13B3B.toInt()))
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = 2f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
+        if (good) c.drawPath(Path().apply { moveTo(4.8f, 8.3f); lineTo(7f, 10.5f); lineTo(11.2f, 5.8f) }, pen)
+        else { c.drawLine(5.5f, 5.5f, 10.5f, 10.5f, pen); c.drawLine(10.5f, 5.5f, 5.5f, 10.5f, pen) }
+        return b
     }
 
     fun symbol(size: Float, density: Float, condition: String?, day: Boolean): Bitmap {

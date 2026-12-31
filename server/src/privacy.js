@@ -2,7 +2,7 @@
 // Change it, and its date, before the app or server collects anything more.
 export const EMAIL = "ragexpe@gmail.com";
 const P = `<h1>SunStrip Weather privacy policy</h1>
-<p class="d">Effective date: 24 December 2026</p>
+<p class="d">Effective date: 31 December 2026</p>
 <p>SunStrip Weather is made by AVRV Studios. This policy explains what the app uses, where it goes and how long it is kept.</p>
 <h2>In short</h2>
 <ul><li>There is no account, no advertising and no tracking.</li><li>The app sends only an area of about 11 km, so that it can show your weather.</li><li>We do not sell your data.</li></ul>
@@ -12,7 +12,7 @@ const P = `<h1>SunStrip Weather privacy policy</h1>
 <p>At each refresh, the app sends our weather server two things over an encrypted connection: your area, rounded to about 11 km, and your phone’s time zone difference. The request carries no name, email or device ID.</p>
 <p>Our server runs on Cloudflare. Like any internet service, Cloudflare handles your network (IP) address to deliver the reply. We do not use it to find your location, and our server does not store it. Our request logs are turned off. Cloudflare handles network data under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>.</p>
 <h2>Weather services</h2>
-<p>Our server asks MET Norway and WeatherAPI.com for the weather in an area. They receive the area from our server. They do not receive your IP address or anything else about you or your phone. Airport readings are collected for all of India at once and do not depend on where you are.</p>
+<p>Our server asks MET Norway and WeatherAPI.com for the weather in an area. They receive the area from our server. They do not receive your IP address or anything else about you or your phone. Airport and air quality station readings are collected for all of India at once and do not depend on where you are.</p>
 <h2>How long data is kept</h2>
 <ul><li><b>On our server:</b> the weather for an area is kept with that area’s position, and is deleted within about 3 days of its last refresh. It is not linked to the people who asked for it.</li>
 <li><b>On your phone:</b> your place, settings, latest weather and last 200 refreshes stay until you clear the app’s data or uninstall it. They are left out of phone backups.</li></ul>

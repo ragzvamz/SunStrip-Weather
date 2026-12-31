@@ -105,6 +105,8 @@ import com.avrvstudios.sunstrip.widget.Style
 import com.avrvstudios.sunstrip.widget.SunStripWidget
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.ContentScale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -351,15 +353,20 @@ private fun Preview() {
 @Composable
 private fun Scale() {
     val context = LocalContext.current
-    listOf("0–30" to "good", "31–60" to "satisfactory", "61–90" to "moderate", "91–120" to "poor", "121–250" to "very_poor", "250+" to "severe")
+    Row {
+        Text("AQI", Modifier.padding(start = 24.dp).width(76.dp), fontWeight = FontWeight.Medium)
+        Text("PM2.5 (µg/m³)", fontWeight = FontWeight.Medium)
+    }
+    listOf("0–50" to "0–30", "51–100" to "31–60", "101–200" to "61–90", "201–300" to "91–120", "301–400" to "121–250", "401+" to "250+")
+        .zip(listOf("good", "satisfactory", "moderate", "poor", "very_poor", "severe"))
         .zip(listOf(0xFF2E9E5B, 0xFF8CBF3F, 0xFFE8B730, 0xFFEB8A2F, 0xFFD9443A, 0xFF8B1E3F)).forEach { (row, color) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(Color(color)))
-                Text(row.first, Modifier.padding(start = 10.dp).width(80.dp))
+                Text(row.first.first, Modifier.padding(start = 10.dp).width(76.dp))
+                Text(row.first.second, Modifier.width(76.dp))
                 Text(Words.rating(context, row.second))
             }
         }
-    Note("µg/m³ · CPCB")
     Note(stringResource(R.string.air_note))
 }
 
@@ -382,13 +389,14 @@ private fun Now(store: Store, place: Place, weather: Weather?, now: Long, busy: 
         if (!busy && last != null && last != Outcome.OK) Text(Words.outcome(context, last))
     }
     else {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(Words.degrees(context, weather.temp, true), fontSize = 52.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(if (weather.measured) R.string.measured else R.string.estimate), Modifier.padding(bottom = 10.dp))
-        }
+        Text(Words.degrees(context, weather.temp, true), fontSize = 52.sp, fontWeight = FontWeight.Bold)
         Text(listOfNotNull(Words.condition(context, weather.condition).ifEmpty { null }, Words.highLow(context, weather)).joinToString("  ·  "))
         Words.rain(context, weather, now).firstOrNull()?.let { Text(it, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
-        weather.air?.takeIf { store.showPm || store.showAqi }?.let { Text(Words.air(context, it, store.showPm, store.showAqi).first()) }
+        weather.air?.takeIf { store.showPm || store.showAqi }?.let { air ->
+            if (store.showAqi) Gauge("AQI ${if (air.station == null) "~" else ""}${air.aqi} · ${Words.rating(context, air.rating)}", air.aqi.toDouble(), false)
+            if (store.showPm && air.pm25 != null) Gauge("PM2.5 ${air.pm25.roundToInt()} µg/m³", air.pm25, true)
+            Note(if (air.station != null) stringResource(R.string.naqi_note, air.station, air.km, Words.time(context, air.at)) else stringResource(R.string.naqi_estimate))
+        }
         Note(
             if (weather.measured && weather.stationKm != null) stringResource(R.string.station_note, weather.stationKm, Words.time(context, weather.readAt)) else stringResource(R.string.estimate_note),
         )
@@ -396,6 +404,16 @@ private fun Now(store: Store, place: Place, weather: Weather?, now: Long, busy: 
         Text((if (old) stringResource(R.string.old) + " · " else "") + stringResource(R.string.updated, Words.stamp(context, store.updatedAt)), fontWeight = if (old) FontWeight.Bold else FontWeight.Normal)
     }
     Button({ MainActivity.refresh(context, Trigger.BUTTON) }, Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(if (busy) R.string.refreshing else R.string.refresh_now)) }
+}
+
+/** A reading over its colour scale, as on the widget. */
+@Composable
+private fun Gauge(label: String, value: Double, dust: Boolean) {
+    val density = LocalDensity.current.density
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontWeight = FontWeight.Medium)
+        Image(remember(value, density) { SkyPainter.gauge(300f, 12f, density, SkyPainter.along(value, dust)) }.asImageBitmap(), null, Modifier.fillMaxWidth().height(12.dp), contentScale = ContentScale.FillBounds)
+    }
 }
 
 @Composable

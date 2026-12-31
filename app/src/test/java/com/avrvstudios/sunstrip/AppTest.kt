@@ -83,6 +83,11 @@ class AppTest {
 
     @Test @Config(qualifiers = "w411dp-h891dp-night-xhdpi") fun widgetByNight() { store.saveWeather(sample(now, 18.0, "estimate", "clear"), now); all("night") }
 
+    @Test fun widgetWithEstimatedAir() {
+        store.saveWeather(sample(now).replace(Regex("\"station\":\\{\"name\"[^}]*\\}"), "\"station\":null"), now)
+        assertTrue(draw("estimate-340x230", 340, 230).any { it.text.startsWith("AQI ~84") })
+    }
+
     @Test fun widgetWithRain() {
         store.saveWeather(sample(now, condition = "cloudy", rain = """{"expected":true,"now":false,"startsAt":${now + 4 * 3600},"chance":80}"""), now)
         sizes.forEach { (w, h) -> assertTrue("no rain line at $w x $h", draw("rain-${w}x$h", w, h).any { it.text.startsWith("Rain likely ") }) }
@@ -95,11 +100,17 @@ class AppTest {
         for (s in Style.entries) for (a in listOf(Appearance.LIGHT, Appearance.DARK)) { store.style = s; store.appearance = a; draw("style-$s-$a-340x230", 340, 230); draw("style-$s-$a-165x300", 165, 300) }
     }
 
-    @Test fun widgetWithCalendar() { store.saveWeather(sample(now), now); store.calendar = true; all("calendar") }
+    @Test fun widgetWithCalendar() { store.saveWeather(sample(now), now); store.calendar = true; all("calendar")
+        for ((w, h) in sizes) if (h >= 160) {
+            val t = draw("both-${w}x$h", w, h).map { it.text.toString() }
+            assertTrue("air quality is missing at $w x $h: $t", t.any { it.startsWith("AQI 84") } && t.any { it.startsWith("PM2.5 32") })
+            assertTrue("the calendar is missing at $w x $h: $t", t.any { it.startsWith("Rahu") })
+        }
+    }
 
     @Test fun airQualityCanBeHidden() {
         store.saveWeather(sample(now), now); store.showPm = false
-        assertTrue(draw("aqi-340x230", 340, 230).any { it.text.contains("AQI 53 (India) · Satisfactory") }); store.showAqi = false
+        assertTrue(draw("aqi-340x230", 340, 230).any { it.text.contains("AQI 84 · Satisfactory") }); store.showAqi = false
         assertTrue(draw("noair-340x230", 340, 230).none { it.text.contains("AQI") || it.text.contains("PM2.5") })
         store.fahrenheit = true; assertTrue(draw("f-340x230", 340, 230).any { it.text.toString() == "73°F" })
     }
@@ -110,9 +121,9 @@ class AppTest {
 
     @Test fun skies() {
         val b = Bitmap.createBitmap(1400, 640, Bitmap.Config.ARGB_8888); val c = Canvas(b)
-        val list = listOf(0.0, 0.25, 0.5, 0.85, 1.0).map { Sky.Scene(Sky.Body.SUN, it, 0.0) to "clear" } +
+        val list = listOf(0.0, 0.1, 0.5, 0.85, 1.0).map { Sky.Scene(Sky.Body.SUN, it, 0.0) to "clear" } +
             listOf("partly_cloudy", "cloudy", "heavy_rain", "thunder", "fog").map { Sky.Scene(Sky.Body.SUN, 0.4, 0.0) to it } +
-            listOf(40.0, 90.0, 135.0, 180.0, 225.0, 270.0, 320.0).map { Sky.Scene(Sky.Body.MOON, it / 360, it) to "clear" } + listOf(Sky.Scene(Sky.Body.STARS, 0.5, 0.0) to "light_rain")
+            listOf(40.0, 90.0, 135.0, 180.0, 225.0, 270.0, 320.0).map { Sky.Scene(Sky.Body.MOON, it / 360, it) to "clear" } + listOf(Sky.Scene(Sky.Body.STARS, 0.0, 250.0, 0, 9, Sky.Body.MOON) to "light_rain")
         // The strip has no background, so every body must show on white and on black.
         for ((side, colors) in listOf(0xFFFFFFFF.toInt() to 0xFF565B66.toInt(), 0xFF0E1014.toInt() to 0xFFA9AFBA.toInt()).withIndex()) {
             c.drawRect(side * 700f, 0f, side * 700f + 700, 640f, android.graphics.Paint().apply { color = colors.first })

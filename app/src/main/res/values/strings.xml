@@ -19,8 +19,6 @@
     <string name="no_location">Your location could not be found. Search for your town below.</string>
     <string name="outside_india">SunStrip works only in India for now.</string>
     <string name="my_area">My area</string>
-    <string name="measured">Measured</string>
-    <string name="estimate">Estimate</string>
     <string name="station_note">Measured at an airport %1$d km away, %2$s</string>
     <string name="estimate_note">From the forecast. No airport reading is available.</string>
     <string name="high_low">H %1$s  L %2$s</string>
@@ -29,7 +27,6 @@
     <string name="rain_likely">Rain likely around %1$s</string>
     <string name="rain_likely_short">Rain likely ~%1$s</string>
     <string name="rain_soon">Rain likely now</string>
-    <string name="aqi_india">AQI %1$d (India)</string>
     <string name="old">Old</string>
     <string name="no_data">Tap to load</string>
     <string name="set_place">Tap to choose a place</string>
@@ -81,9 +78,11 @@
     <string name="history">Refresh history</string>
     <string name="history_empty">Nothing yet</string>
     <string name="history_score">%1$d of the last %2$d refreshes came on time</string>
-    <string name="pm_scale">What the PM2.5 number means</string>
+    <string name="pm_scale">What AQI and PM2.5 mean</string>
     <string name="credits">Data</string>
-    <string name="air_note">AQI is estimated from the latest PM2.5 reading.</string>
+    <string name="air_note">India's official index (NAQI, from CPCB). It looks at the last 24 hours, so other apps can show a different number.</string>
+    <string name="naqi_note">Official NAQI from %1$s, %2$d km away, %3$s</string>
+    <string name="naqi_estimate">~ means an estimate from the forecast. No official reading is available nearby.</string>
     <string name="by_auto">Automatic</string>
     <string name="by_backup">Automatic (backup)</string>
     <string name="by_tap">Widget tap</string>

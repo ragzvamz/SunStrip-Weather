@@ -43,6 +43,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WEATHERAPI_KEY: ${{ secrets.WEATHERAPI_KEY }}
+          DATAGOV_KEY: ${{ secrets.DATAGOV_KEY }}
           CONTACT: ${{ secrets.CONTACT }}
         run: |
           find_db() { npx wrangler d1 list --json | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).find(d=>d.name==="sunstrip")?.uuid ?? ""'; }
@@ -53,3 +54,5 @@ jobs:
           npx wrangler d1 execute sunstrip --remote --yes --file schema.sql
           npx wrangler deploy --var "CONTACT:$CONTACT"
           printf '%s' "$WEATHERAPI_KEY" | npx wrangler secret put WEATHERAPI_KEY
+          # Official air quality. Without this key the app shows an estimate.
+          if [ -n "$DATAGOV_KEY" ]; then printf '%s' "$DATAGOV_KEY" | npx wrangler secret put DATAGOV_KEY; else echo "::warning::DATAGOV_KEY is missing, so air quality is an estimate."; fi

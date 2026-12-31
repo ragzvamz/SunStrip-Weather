@@ -61,10 +61,11 @@ export function readWa(j) {
   const c = j.current, days = j.forecast.forecastday;
   return {
     temp: num(c.temp_c), hum: num(c.humidity), wind: num(c.wind_kph), at: num(c.last_updated_epoch),
-    code: num(c.condition?.code), pm: num(c.air_quality?.pm2_5),
+    code: num(c.condition?.code), pm: num(c.air_quality?.pm2_5), pm10: num(c.air_quality?.pm10),
     hours: days.flatMap(d => d.hour).map(h => ({
       t: num(h.time_epoch), temp: num(h.temp_c), hum: num(h.humidity), wind: num(h.wind_kph),
       code: num(h.condition?.code), mm: num(h.precip_mm), chance: num(h.chance_of_rain), span: 1,
+      ...(h.air_quality ? { pm: num(h.air_quality.pm2_5), pm10: num(h.air_quality.pm10) } : {}),
     })).filter(h => h.t !== null && h.temp !== null),
   };
 }

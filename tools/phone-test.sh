@@ -53,14 +53,14 @@ adb shell cmd location set-location-enabled false; sleep 4
 tap '^Close$' 2 # Android's own warning that location is off
 for i in $(seq 9); do [ -n "$(find_text 'Add the widget')" ] && break; adb shell input swipe 540 1700 540 900 400; sleep 1; done
 shot 4b-settings; tap 'Add the widget' 6; shot 5-add; ui | grep -oE 'text="[^"]{2,}"' | tail -8; tap '^(Add to home screen|Add automatically|Add|ADD.*)$' 4
-adb shell input keyevent HOME; sleep 5; shot 6-home; check "widget is on the Home screen" "$(find_text '(Measured|Estimate)')"
+adb shell input keyevent HOME; sleep 5; shot 6-home; check "widget is on the Home screen" "$(find_text '[0-9]°C$')"
 BEFORE=$(adb shell run-as $APP true 2>/dev/null; adb shell dumpsys alarm | grep -c "$APP")
 check "backup alarm is set" "$([ "$BEFORE" -gt 0 ] && echo yes)"
 check "scheduled work is set" "$(adb shell dumpsys jobscheduler | grep -m1 "$APP/androidx.work")"
-sleep 5; tap '(Measured|Estimate)' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
+sleep 5; tap '[0-9]°C$' 8; shot 7-tapped; check "a tap opens the page" "$(find_text 'Refresh now')"
 for i in $(seq 14); do [ -n "$(find_text 'Widget tap · Updated')" ] && break; adb shell input swipe 540 1700 540 700 300; sleep 1; done; shot 8-history; check "the tap refreshed, with location off" "$(find_text 'Widget tap · Updated')"
 # A part of a city can be chosen, first through the city and then by searching for it.
-open_place() { tap '(Measured|Estimate)' 5; for i in $(seq 9); do [ -n "$(find_text '^Change$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^Change$' 3; }
+open_place() { tap '[0-9]°C$' 5; for i in $(seq 9); do [ -n "$(find_text '^Change$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^Change$' 3; }
 home; open_place; tap 'Bengaluru' 5; shot 14-areas; check "a city offers its areas" "$(find_text 'Which part of Bengaluru')"
 tap 'Search for an area' 2; adb shell input text Whitefield; sleep 4; shot 15-area-search; p=$(ui | python3 -c "
 import sys,re
@@ -68,9 +68,9 @@ b=[re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups() for n in re.
 b=[[int(i) for i in x] for x in b]; b=[x for x in b if x[1]<1300]; print((b[-1][0]+b[-1][2])//2,(b[-1][1]+b[-1][3])//2) if b else None"); echo "area row at $p"; adb shell input tap $p; sleep 10; shot 16-area-page
 check "the page shows the area" "$(find_text 'Whitefield, Bengaluru')"; home; sleep 3; shot 17-area-widget; check "so does the widget with the area" "$(find_text 'Whitefield')"
 # Settings reach both the page and the widget.
-tap '(Measured|Estimate)' 5; for i in $(seq 16); do [ -n "$(find_text '^हिन्दी$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^हिन्दी$' 4; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 700 540 1900 200; done; sleep 2; shot 12-hindi
-check "the page changes to Hindi" "$(find_text 'अगले 24 घंटे')"; home; sleep 3; shot 13-hindi-widget; check "so does the widget" "$(find_text 'मापा गया|अनुमान')"
-tap 'मापा गया|अनुमान' 5; for i in $(seq 16); do [ -n "$(find_text '^English$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^English$' 4
+tap '[0-9]°C$' 5; for i in $(seq 16); do [ -n "$(find_text '^हिन्दी$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^हिन्दी$' 4; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 700 540 1900 200; done; sleep 2; shot 12-hindi
+check "the page changes to Hindi" "$(find_text 'अगले 24 घंटे')"; home; sleep 3; shot 13-hindi-widget; check "so does the widget" "$(find_text '[ऀ-ॿ]{3}')"
+tap '[0-9]°C$' 5; for i in $(seq 16); do [ -n "$(find_text '^English$')" ] && break; adb shell input swipe 540 1700 540 900 300; sleep 1; done; tap '^English$' 4
 for i in $(seq 24); do [ -n "$(find_text '^Privacy policy$')" ] && break; adb shell input swipe 540 1900 540 500 200; sleep 1; done; shot 18-policy-link; check "the page links the privacy policy" "$(find_text '^Privacy policy$')"
 tap '^Privacy policy$' 6; shot 19-policy; check "the link opens a browser" "$(adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -v $APP)"
 # The widget itself must show the new time, not only the page. The second tap comes
@@ -78,7 +78,7 @@ tap '^Privacy policy$' 6; shot 19-policy; check "the link opens a browser" "$(ad
 second() { adb shell date +%S | tr -d '\r' | sed 's/^0//'; }
 home; sleep 60; while [ "$(second)" -gt 35 ] || [ "$(second)" -lt 25 ]; do sleep 1; done
 for round in "after a pause" "right after another"; do
-  tap '(Measured|Estimate)' 6; home; W=$(stamp); echo "widget: $W   clock: $(clock)"
+  tap '[0-9]°C$' 6; home; W=$(stamp); echo "widget: $W   clock: $(clock)"
   while [ "$round" = "after a pause" ] && [ "$(second)" -gt 10 ]; do sleep 1; done
   [ "$round" = "after a pause" ] && check "widget shows a tap $round" "$(near "$W" 100)"
 done

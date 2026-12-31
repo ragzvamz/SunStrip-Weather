@@ -17,8 +17,6 @@
     <string name="no_location">உங்கள் இருப்பிடம் கிடைக்கவில்லை. கீழே உங்கள் ஊரைத் தேடுங்கள்.</string>
     <string name="outside_india">SunStrip தற்போது இந்தியாவில் மட்டுமே இயங்கும்.</string>
     <string name="my_area">என் பகுதி</string>
-    <string name="measured">அளந்தது</string>
-    <string name="estimate">மதிப்பீடு</string>
     <string name="station_note">%1$d கி.மீ. தொலைவிலுள்ள விமான நிலையத்தில் அளந்தது, %2$s</string>
     <string name="estimate_note">முன்னறிவிப்பிலிருந்து. விமான நிலைய அளவீடு இல்லை.</string>
     <string name="high_low">↑ %1$s  ↓ %2$s</string>
@@ -27,7 +25,6 @@
     <string name="rain_likely">சுமார் %1$s மழை வரலாம்</string>
     <string name="rain_likely_short">மழை வரலாம் ~%1$s</string>
     <string name="rain_soon">இப்போது மழை வரலாம்</string>
-    <string name="aqi_india">AQI %1$d (இந்தியா)</string>
     <string name="old">பழையது</string>
     <string name="no_data">ஏற்றத் தட்டவும்</string>
     <string name="set_place">இடத்தைத் தேர்வுசெய்யத் தட்டவும்</string>
@@ -79,9 +76,11 @@
     <string name="history">புதுப்பித்த வரலாறு</string>
     <string name="history_empty">இன்னும் எதுவும் இல்லை</string>
     <string name="history_score">கடந்த %2$d-ல் %1$d சரியான நேரத்தில் நடந்தன</string>
-    <string name="pm_scale">PM2.5 எண்ணின் பொருள்</string>
+    <string name="pm_scale">AQI, PM2.5 பொருள்</string>
     <string name="credits">தரவு</string>
-    <string name="air_note">AQI சமீபத்திய PM2.5-லிருந்து மதிப்பிடப்பட்டது.</string>
+    <string name="air_note">இந்தியாவின் அதிகாரப்பூர்வ குறியீடு (NAQI, CPCB). இது கடந்த 24 மணி நேரத்தைப் பார்க்கிறது; எனவே பிற ஆப்களில் வேறு எண் இருக்கலாம்.</string>
+    <string name="naqi_note">அதிகாரப்பூர்வ NAQI: %1$s, %2$d கி.மீ. தொலைவு, %3$s</string>
+    <string name="naqi_estimate">~ என்றால் முன்னறிவிப்பின் மதிப்பீடு. அருகில் அதிகாரப்பூர்வ அளவீடு இல்லை.</string>
     <string name="by_auto">தானியங்கி</string>
     <string name="by_backup">தானியங்கி (மாற்று)</string>
     <string name="by_tap">விட்ஜெட் தட்டல்</string>

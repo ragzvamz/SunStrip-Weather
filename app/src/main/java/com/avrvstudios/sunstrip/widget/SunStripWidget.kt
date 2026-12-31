@@ -115,13 +115,12 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
     val indic = Words.language(context) != "en"
     val panchang = if (store.calendar) Panchang.of(now, place.lat, place.lon) else null
     val coming = w.hours.filter { it.t > now }
-    val air = w.air?.takeIf { store.showPm || store.showAqi }
-    val plan = Plan.of(width, height, context.resources.configuration.fontScale, Plan.Wish(w.rainAt(now) != null, air != null, coming.isNotEmpty(), w.days.size > 1, if (panchang != null) 2 else 0, if (indic) Plan.INDIC else Plan.LATIN))
+    val air = w.air?.takeIf { store.showPm && it.pm25 != null || store.showAqi }
+    val plan = Plan.of(width, height, context.resources.configuration.fontScale, Plan.Wish(w.rainAt(now) != null, air != null, coming.isNotEmpty(), w.days.size > 1, panchang != null, if (indic) Plan.INDIC else Plan.LATIN))
     val full = (width - 2 * plan.pad).toFloat()
     val degrees = Words.degrees(context, w.temp, plan.wide)
-    val kind = context.getString(if (w.measured) R.string.measured else R.string.estimate)
     // Room to the right of the temperature on wide widgets.
-    val side = if (plan.wide) full - fit.width(degrees, plan.temp.toFloat(), true) - fit.width(kind, Plan.SMALL.toFloat(), false) - 16 else full
+    val side = if (plan.wide) full - fit.width(degrees, plan.temp.toFloat(), true) - 10 else full
     val rain = Words.rain(context, w, now).takeIf { it.isNotEmpty() }?.let { fit.wording(it, side, true) }
     val second = rain ?: Words.highLow(context, w)
     val old = Freshness.isOld(store.updatedAt, store.everyMinutes, now)
@@ -134,37 +133,27 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
 
     // Glance quietly drops whatever comes after the tenth item of a column, so this one has three parts.
     Column(GlanceModifier.fillMaxSize().padding(plan.pad.dp)) {
-        Column(GlanceModifier.fillMaxWidth()) { if (plan.wide) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(GlanceModifier.fillMaxWidth()) {
+            if (plan.wide) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(degrees, style = TextStyle(pen.ink, plan.temp.sp, FontWeight.Bold), maxLines = 1)
-                Spacer(GlanceModifier.width(6.dp))
-                Text(kind, style = TextStyle(pen.soft, Plan.SMALL.sp), maxLines = 1)
                 Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.End) { condition(); change() }
-            }
-            Calendar(pen, panchang, plan.calendar, full, true)
-            if (plan.air && air != null) pen.Line(fit.wording(Words.air(context, air, store.showPm, store.showAqi), full, false), full, Plan.TEXT, pen.soft)
-        } else {
-            if (plan.place) pen.Line(name, full, Plan.SMALL, pen.soft)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            } else {
+                if (plan.place) pen.Line(name, full, Plan.SMALL, pen.soft)
                 pen.Line(degrees, full, plan.temp, pen.ink, FontWeight.Bold)
-                if (plan.kind && plan.kindBeside) {
-                    Spacer(GlanceModifier.width(6.dp))
-                    pen.Line(kind, full - fit.width(degrees, plan.temp.toFloat(), true) - 6, Plan.SMALL, pen.soft)
-                }
-            }
-            Column {
-                if (plan.kind && !plan.kindBeside) pen.Line(kind, full, Plan.SMALL, pen.soft)
                 condition()
                 change()
-                if (plan.air && air != null) {
-                    // Both numbers share the first line, and the word for them has the second.
-                    val first = listOfNotNull("PM2.5 ${air.pm25.roundToInt()}".takeIf { store.showPm }, "AQI ${air.aqi}".takeIf { store.showAqi }).joinToString(" · ")
-                    pen.Line(if (store.showAqi) first else "$first µg/m³", full, Plan.SMALL, pen.soft)
-                    pen.Line(Words.rating(context, air.rating), full, Plan.SMALL, pen.ink, FontWeight.Medium)
-                }
             }
-            Calendar(pen, panchang, plan.calendar, full, false)
-        } }
+            if (plan.lunar && panchang != null) pen.Line(lunar(context, panchang), full, Plan.SMALL, pen.ink, if (panchang.special != null) FontWeight.Medium else FontWeight.Normal)
+            if (plan.shared && air != null && panchang != null) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val half = full * 0.46f
+                Air(pen, air, half)
+                Spacer(GlanceModifier.width((full * 0.04f).dp))
+                Times(pen, panchang, 2, full * 0.5f - 1, plan.lunar)
+            } else {
+                if (plan.air && air != null) Air(pen, air, full)
+                if (plan.calendar > 0 && panchang != null) Times(pen, panchang, plan.calendar, full, plan.lunar)
+            }
+        }
         Spacer(GlanceModifier.defaultWeight())
         if (plan.hours > 0) {
             Strip(pen, coming.take(plan.hours).map { Cell(Words.hour(context, it.t), it.condition, Sky.isDay(it.t, place.lat, place.lon), Words.degrees(context, it.temp)) }, full / plan.hours - 2)
@@ -174,56 +163,93 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
             Strip(pen, w.days.drop(1).take(plan.days).map { Cell(Words.day(context, it.date), it.condition, true, Words.degrees(context, it.high) + " " + Words.degrees(context, it.low)) }, full / plan.days - 2)
             Spacer(GlanceModifier.defaultWeight())
         }
-        val scene = Sky.scene(now, place.lat, place.lon)
-        val bands = if (panchang != null && scene.body == Sky.Body.SUN) bands(panchang, now, place) else emptyList()
         Column(GlanceModifier.fillMaxWidth()) {
-        val whole = GlanceModifier.fillMaxWidth().height(plan.strip.dp)
-        Box(whole) {
-            Image(ImageProvider(SkyPainter.path(full, plan.strip.toFloat(), pen.density, scene)), null, whole, ContentScale.FillBounds, ColorFilter.tint(pen.soft))
-            Image(
-                ImageProvider(SkyPainter.body(full, plan.strip.toFloat(), pen.density, scene, w.condition, pen.plain, bands)),
-                Words.sky(context, scene) + ", " + Words.condition(context, w.condition), whole, ContentScale.FillBounds,
-            )
-        }
-        Spacer(GlanceModifier.height(4.dp))
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val stampSize = fit.size(stamp, if (plan.wide) full * 0.7f else full, Plan.SMALL, old)
-            if (plan.wide) {
-                // "Area, City" where both fit, or else the area alone.
-                val room = full - fit.width(stamp, stampSize, old) - 6
-                val shown = fit.wording(both, room, false)
-                Text(shown, GlanceModifier.defaultWeight(), TextStyle(pen.soft, fit.size(shown, room, Plan.SMALL).sp), maxLines = 1)
+            Heavens(pen, plan, full, Sky.scene(now, place.lat, place.lon), w.condition)
+            Spacer(GlanceModifier.height(4.dp))
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val stampSize = fit.size(stamp, if (plan.wide) full * 0.7f else full, Plan.SMALL, old)
+                if (plan.wide) {
+                    // "Area, City" where both fit, or else the area alone.
+                    val room = full - fit.width(stamp, stampSize, old) - 6
+                    val shown = fit.wording(both, room, false)
+                    Text(shown, GlanceModifier.defaultWeight(), TextStyle(pen.soft, fit.size(shown, room, Plan.SMALL).sp), maxLines = 1)
+                }
+                Text(stamp, style = TextStyle(if (old) pen.ink else pen.soft, stampSize.sp, if (old) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
             }
-            Text(stamp, style = TextStyle(if (old) pen.ink else pen.soft, stampSize.sp, if (old) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
-        }
         }
     }
 }
 
-/** The good and bad times as parts of the Sun's path. */
-internal fun bands(p: Panchang.Day, now: Long, place: Place): List<SkyPainter.Band> {
-    val (rise, set) = Sky.riseAndSet(now, place.lat, place.lon, false) ?: return emptyList()
-    fun at(t: Long) = ((t - rise).toFloat() / (set - rise)).coerceIn(0f, 1f)
-    return listOfNotNull(p.good?.let { SkyPainter.Band(at(it.first), at(it.last), true) }, SkyPainter.Band(at(p.bad.first), at(p.bad.last), false))
+/** The path of the Sun or Moon, with the times of its rise and set at the two ends. */
+@Composable
+private fun Heavens(pen: Pen, plan: Plan, full: Float, scene: Sky.Scene, condition: String?) {
+    val c = pen.context
+    val rise = scene.rise?.let { "↑ " + Words.time(c, it) }
+    val set = scene.set?.let { Words.time(c, it) + " ↓" }
+    val named = plan.wide && rise != null && set != null
+    val end = if (named) maxOf(pen.fit.width(rise!!, 11f, false), pen.fit.width(set!!, 11f, false)) else 0f
+    val room = full - 2 * end
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        if (named) Text(rise!!, GlanceModifier.width(end.dp), TextStyle(pen.soft, 11.sp), maxLines = 1)
+        val whole = GlanceModifier.width(room.dp).height(plan.strip.dp)
+        Box(whole) {
+            Image(ImageProvider(SkyPainter.path(room, plan.strip.toFloat(), pen.density, scene)), null, whole, ContentScale.FillBounds, ColorFilter.tint(pen.soft))
+            Image(ImageProvider(SkyPainter.body(room, plan.strip.toFloat(), pen.density, scene, condition, pen.plain)), Words.sky(c, scene) + ", " + Words.condition(c, condition), whole, ContentScale.FillBounds)
+        }
+        if (named) Text(set!!, GlanceModifier.width(end.dp), TextStyle(pen.soft, 11.sp, textAlign = TextAlign.End), maxLines = 1)
+    }
+}
+
+/** AQI and PM2.5, each a number over its own colour scale. */
+@Composable
+private fun Air(pen: Pen, air: Weather.Air, room: Float) {
+    val store = pen.store
+    val word = Words.rating(pen.context, air.rating)
+    val list = listOfNotNull(
+        // The sign ~ marks an estimate, for places with no official monitor nearby.
+        if (store.showAqi) (if (air.station == null) "AQI ~${air.aqi}" else "AQI ${air.aqi}").let { listOf("$it · $word", it) } to SkyPainter.along(air.aqi.toDouble(), false) else null,
+        if (store.showPm && air.pm25 != null) "PM2.5 ${air.pm25.roundToInt()}".let { listOf("$it µg/m³", it) } to SkyPainter.along(air.pm25, true) else null,
+    )
+    val width = (room - 10 * (list.size - 1)) / list.size
+    Row {
+        list.forEachIndexed { i, (words, at) ->
+            if (i > 0) Spacer(GlanceModifier.width(10.dp))
+            Column(GlanceModifier.width(width.dp)) {
+                pen.Line(words.firstOrNull { pen.fit.width(it, 12f, true) <= width } ?: words.last(), width, Plan.SMALL, pen.ink, FontWeight.Medium)
+                Image(ImageProvider(SkyPainter.gauge(width, Plan.BAR.toFloat(), pen.density, at)), null, GlanceModifier.width(width.dp).height(Plan.BAR.dp), ContentScale.FillBounds)
+            }
+        }
+    }
+}
+
+private fun lunar(c: Context, p: Panchang.Day) =
+    p.special?.let { Words.special(c, it) } ?: c.getString(R.string.until, Words.lunarDay(c, p.lunarDay), Words.time(c, p.lunarDayEnds))
+
+/** The good and bad times of the day. The bad one always shows. */
+@Composable
+private fun Times(pen: Pen, p: Panchang.Day, lines: Int, room: Float, named: Boolean) {
+    val c = pen.context
+    val bad = listOf(c.getString(R.string.rahu, Words.span(c, p.bad)), c.getString(R.string.rahu_short, Words.span(c, p.bad)), c.getString(R.string.rahu_short, Words.brief(c, p.bad)))
+    val good = p.good?.let { listOf(c.getString(R.string.abhijit, Words.span(c, it)), c.getString(R.string.abhijit, Words.brief(c, it))) }
+    Column {
+        // The first of two lines is a special day that has no line of its own, or else the good time.
+        if (lines == 2) {
+            if (p.special != null && !named) pen.Line(Words.special(c, p.special), room, Plan.SMALL, pen.ink, FontWeight.Bold)
+            else if (good != null) Time(pen, good, true, room)
+            else if (!named) pen.Line(pen.fit.wording(listOf(lunar(c, p), Words.lunarDay(c, p.lunarDay)), room, false), room, Plan.SMALL, pen.ink)
+        }
+        Time(pen, bad, false, room)
+    }
 }
 
 @Composable
-private fun Calendar(pen: Pen, p: Panchang.Day?, lines: Int, room: Float, wide: Boolean) {
-    if (p == null || lines == 0) return
-    val c = pen.context
-    val bad = c.getString(R.string.rahu, Words.span(c, p.bad))
-    val brief = c.getString(R.string.rahu_short, Words.span(c, p.bad))
-    val good = p.good?.let { c.getString(R.string.abhijit, Words.span(c, it)) }
-    val day = c.getString(R.string.until, Words.lunarDay(c, p.lunarDay), Words.time(c, p.lunarDayEnds))
-    val special = p.special?.let { Words.special(c, it) }
-    if (lines == 1) {
-        // One line: a special day if there is one, always with Rahu Kalam.
-        val options = if (special != null) listOf("$special · $bad", "$special · $brief", special) else listOf("$day · $bad", bad, brief)
-        pen.Line(pen.fit.wording(options, room, special != null), room, Plan.SMALL, pen.ink, if (special != null) FontWeight.Medium else FontWeight.Normal)
-        return
+private fun Time(pen: Pen, words: List<String>, good: Boolean, room: Float) {
+    val left = room - Plan.SMALL - 5
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Image(ImageProvider(SkyPainter.mark(Plan.SMALL.toFloat(), pen.density, good)), null, GlanceModifier.size(Plan.SMALL.dp))
+        Spacer(GlanceModifier.width(4.dp))
+        pen.Line(words.firstOrNull { pen.fit.width(it, 12f, false) <= left } ?: words.last(), left, Plan.SMALL, pen.ink)
     }
-    pen.Line(special ?: day, room, if (special != null) Plan.TEXT - 1 else Plan.SMALL, pen.ink, if (special != null) FontWeight.Bold else FontWeight.Normal)
-    pen.Line(pen.fit.wording(listOfNotNull(if (wide && good != null) "$good · $bad" else null, if (wide && good != null) "$good · $brief" else null, bad, brief), room, false), room, Plan.SMALL, pen.soft)
 }
 
 private class Cell(val head: String, val condition: String?, val day: Boolean, val foot: String)

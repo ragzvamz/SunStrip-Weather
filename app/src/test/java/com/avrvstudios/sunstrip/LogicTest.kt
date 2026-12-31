@@ -18,6 +18,19 @@ class LogicTest {
         assertNotEquals(Sky.Body.SUN, Sky.scene(set + 600, 12.97, 77.59).body)
     }
 
+    @Test fun `with neither up, the next to rise waits with its times`() {
+        // 31 December 2026, 9 pm in Bengaluru: the waning Moon rises after midnight.
+        val t = 1798731000L; val s = Sky.scene(t, 12.97, 77.59)
+        assertEquals(Sky.Body.STARS, s.body); assertEquals(Sky.Body.MOON, s.next); assertTrue(s.rise!! > t && s.set!! > s.rise!!)
+        assertEquals(Sky.Body.MOON, Sky.scene(s.rise!! + 300, 12.97, 77.59).body)
+        val noon = Sky.scene(1798092000, 12.97, 77.59); assertEquals((1798092000.0 - noon.rise!!) / (noon.set!! - noon.rise!!), noon.x, 0.001)
+    }
+
+    @Test fun `colour scales place each step in its own sixth`() {
+        for ((v, at) in listOf(0.0 to 0f, 50.0 to 1 / 6f, 84.0 to 1.68f / 6, 200.0 to 0.5f, 500.0 to 1f, 900.0 to 1f)) assertEquals(at, com.avrvstudios.sunstrip.widget.SkyPainter.along(v, false), 0.01f)
+        assertEquals(0.5f, com.avrvstudios.sunstrip.widget.SkyPainter.along(90.0, true), 0.01f)
+    }
+
     @Test fun `every moment of a month gives a position inside the strip`() {
         for (i in 0 until 30 * 48) { val s = Sky.scene(1798092000L + i * 1800, 28.6, 77.2); assertTrue(s.x in 0.0..1.0); assertTrue(s.phase in 0.0..360.0) }
         assertEquals(Sky.Body.SUN, Sky.scene(1782000000, 78.2, 15.6).body) // midnight sun
@@ -72,12 +85,15 @@ class LogicTest {
     }
 
     @Test fun `the plan never needs more height than there is, at any size`() {
-        for (w in 110..420 step 10) for (h in 110..460 step 10) for (s in listOf(1f, 1.15f, 1.3f, 1.5f)) for (rain in listOf(true, false)) for (lead in listOf(Plan.LATIN, Plan.INDIC)) for (cal in listOf(0, 2)) {
+        for (w in 110..420 step 10) for (h in 110..460 step 10) for (s in listOf(1f, 1.15f, 1.3f, 1.5f)) for (rain in listOf(true, false)) for (lead in listOf(Plan.LATIN, Plan.INDIC)) for (cal in listOf(false, true)) {
             val p = Plan.of(w, h, s, Plan.Wish(rain, true, true, true, cal, lead))
-            val text = Plan.line(Plan.TEXT, s, lead); val small = Plan.line(Plan.SMALL, s, lead)
-            var need = 2 * p.pad + p.strip + 4 + small + maxOf(Plan.line(p.temp, s), if (p.wide) listOf(p.second, p.condition).count { it } * text else 0) + p.calendar * small
-            if (!p.wide) { listOf(p.second, p.condition).forEach { if (it) need += text }; listOf(p.kind && !p.kindBeside, p.place).forEach { if (it) need += small }; if (p.air) need += 2 * small }
-            else if (p.air) need += text
+            val text = Plan.line(Plan.TEXT, s, lead); val small = Plan.line(Plan.SMALL, s, lead); val gauge = small + Plan.BAR
+            val beside = listOf(p.second, p.condition).count { it } * text
+            var need = 2 * p.pad + p.strip + 4 + small + (if (p.wide) maxOf(Plan.line(p.temp, s), beside) else Plan.line(p.temp, s) + beside + if (p.place) small else 0)
+            need += if (p.shared) maxOf(gauge, 2 * small) else (if (p.air) gauge else 0) + p.calendar * small
+            if (p.lunar) need += small
+            // The calendar must never push out the air quality.
+            if (cal && lead == Plan.LATIN && s <= 1.15f && h >= 160 && (w >= 300 || h >= 190)) assertTrue("$w x $h at $s: $p", p.air && p.calendar > 0)
             listOf(p.hours, p.days).forEach { if (it > 0) need += 2 * small + Plan.SYMBOL }
             if (lead == Plan.LATIN || h >= 130 || s <= 1.15f) assertTrue("$w x $h at $s ($lead) needs $need: $p", need <= h)
             if (rain && s <= 1.15f && h >= 140) assertTrue("no rain line at $w x $h at $s: $p", p.second)

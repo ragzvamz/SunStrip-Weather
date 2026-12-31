@@ -1,7 +1,7 @@
 package com.avrvstudios.sunstrip
 
 /** A reply in the live server's own form. */
-fun sample(now: Long, temp: Double = 23.0, kind: String = "measured", condition: String = "partly_cloudy", rain: String = """{"expected":false,"now":false,"startsAt":null,"chance":null}""", air: String = """{"pm25":31.9,"at":$now,"estimated":true,"india":{"value":53,"rating":"satisfactory"},"us":{"value":93,"rating":"moderate"}}"""): String {
+fun sample(now: Long, temp: Double = 23.0, kind: String = "measured", condition: String = "partly_cloudy", rain: String = """{"expected":false,"now":false,"startsAt":null,"chance":null}""", air: String = """{"pm25":31.9,"at":$now,"estimated":false,"main":"PM10","station":{"name":"BTM Layout, Bengaluru","km":6},"india":{"value":84,"rating":"satisfactory"}}"""): String {
     val h0 = now / 3600 * 3600
     val names = listOf("clear", "partly_cloudy", "cloudy", "light_rain", "thunder", "fog")
     val hours = (0 until 24).joinToString(",") { """{"t":${h0 + it * 3600},"temp":${24 + it % 5}.4,"condition":"${names[it % 6]}","chance":${it * 4}}""" }

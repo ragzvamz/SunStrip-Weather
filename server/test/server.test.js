@@ -8,7 +8,7 @@ import { metReply, waReply, metar } from "./fake.js";
 
 let mf, db, seen, feeds, script;
 const now = () => Math.floor(Date.now() / 1000), KEY = "test-key-not-real";
-const CITIES = [["VOBL", 13.2, 77.71], ["VABB", 19.09, 72.87], ["VIDP", 28.57, 77.1], ["VOMM", 12.99, 80.17], ["VECC", 22.65, 88.45], ["VOHS", 17.24, 78.43], ["VAAH", 23.07, 72.63], ["VAPO", 18.58, 73.92], ["VOCI", 10.15, 76.4], ["VILK", 26.76, 80.89]];
+const CITIES = [["VOBL", 13.2, 77.71], ["VABB", 19.09, 72.87], ["VIDP", 28.57, 77.1], ["VOMM", 12.99, 80.17], ["VECC", 22.65, 88.45], ["VOHS", 17.24, 78.43], ["VAAH", 23.07, 72.63], ["VEGT", 26.1, 91.59], ["VOCI", 10.15, 76.4], ["VILK", 26.76, 80.89]];
 const ok = (j, h = {}) => new R(JSON.stringify(j), { headers: { "Content-Type": "application/json", ...h } });
 const start = async bindings => {
   const m = new Miniflare({ modules: true, script, compatibilityDate: "2026-08-06", d1Databases: ["DB"], bindings,
@@ -105,4 +105,18 @@ test("without a contact address MET Norway is never called", async () => {
 });
 test("the privacy policy opens without data or a key", async () => {
   const p = await ask("/privacy"); assert.equal(p.status, 200); assert.match(p.text, /privacy policy/); assert.match(p.text, /mailto:[^"@]+@[^"]+"/); assert.match(p.text, /AVRV Studios/);
+});
+test("the NAQI feed is read in pages once a key is set, and never shows the key", async () => {
+  const D = "data-key-not-real", [m, d] = await start({ CONTACT: "test@example.com", WEATHERAPI_KEY: KEY, DATAGOV_KEY: D });
+  const t = new Date((now() + 19800 - 3600) * 1000).toISOString(), stamp = `${t.slice(8, 10)}-${t.slice(5, 7)}-${t.slice(0, 4)} ${t.slice(11, 19)}`;
+  const rows = Array.from({ length: 1003 }, (_, i) => ({ station: i < 1000 ? `S${i}` : "Mine - KSPCB", last_update: stamp, latitude: i < 1000 ? "28.6" : "12.95", longitude: i < 1000 ? "77.2" : "77.6", pollutant_id: ["PM2.5", "PM10", "NO2"][i % 3], avg_value: "77" }));
+  feeds["api.data.gov.in"] = u => { const o = +u.searchParams.get("offset"); return ok({ total: rows.length, records: rows.slice(o, o + +u.searchParams.get("limit")) }); };
+  const w = await m.getWorker(), odd = Math.floor(now() / 1200) * 1200 - 600, run = t => w.scheduled({ scheduledTime: new Date(t * 1000), cron: "*/10 * * * *" });
+  await run(odd - 600); await run(odd);
+  const text = await (await m.dispatchFetch("http://x/v1/weather?lat=12.97&lon=77.59")).text(), a = JSON.parse(text).air;
+  assert.equal(a.estimated, false); assert.equal(a.india.value, 77); assert.equal(a.station.name, "Mine");
+  feeds["api.data.gov.in"] = () => new R("no", { status: 403 });
+  await run(odd + 1200 > now() ? now() : odd + 1200);
+  const h = await (await m.dispatchFetch("http://x/health")).text(); assert.match(h, /naqi 403/); assert.ok(!h.includes(D) && !text.includes(D));
+  await d.prepare("SELECT 1").first(); await m.dispose();
 });

@@ -3,10 +3,12 @@ import { fetchMet, fetchStations, fetchWa } from "./sources.js";
 import { compose, rainLine, tempAt } from "./weather.js";
 import { load, save } from "./store.js";
 import { page, report } from "./report.js";
+import { fetchPage, PAGE } from "./naqi.js";
 import { privacy } from "./privacy.js";
 
 const HOUR = 3600, RETRY = 600, KEEP = 24 * HOUR;
 const clock = () => Math.floor(Date.now() / 1000);
+const AQ = ["aq:0", "aq:1", "aq:2", "aq:3", "aq:4", "aq:5"]; // pages of the NAQI feed
 const reply = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 
@@ -50,10 +52,10 @@ async function weather(url, env, ctx) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isInteger(offset) || Math.abs(offset) > 840) return reply({ error: "bad_request" }, 400);
   if (!covered(lat, lon)) return reply({ error: "not_covered" }, 404);
   const now = clock(), place = area(lat, lon);
-  const state = await load(env, ["stations", `met:${place.id}`, `wa:${place.id}`], now);
+  const state = await load(env, ["stations", ...AQ, `met:${place.id}`, `wa:${place.id}`], now);
   const g = await gather(env, place, state, now);
   if (g.entries.length) ctx.waitUntil(save(env, g.entries, g.calls, now));
-  const out = compose({ place, met: g.met, wa: g.wa, stations: state.cache.stations?.body, now, offset, set: state.set });
+  const out = compose({ place, met: g.met, wa: g.wa, stations: state.cache.stations?.body, naqi: AQ.map(k => state.cache[k]?.body), now, offset, set: state.set });
   return out ? reply(out) : reply({ error: "no_data" }, 503);
 }
 
@@ -76,6 +78,16 @@ async function tick(env, now) {
     stations = Object.fromEntries(Object.entries({ ...was, ...(await fetchStations(env, AIRPORTS)) }).filter(([, s]) => now - s.t < 3 * HOUR));
     entries.push({ k: "stations", body: stations, fetched: now, expires: now + RETRY, modified: null });
   } catch (e) { errors.push(e.message); }
+
+  // The NAQI feed changes once an hour. It is large, so each run reads one page and stays
+  // inside the free processing limit. All of India takes about 40 minutes.
+  if (env.DATAGOV_KEY) {
+    const { cache } = await load(env, ["aq:0"], now), first = cache["aq:0"]?.body;
+    const n = first ? Math.floor(now / RETRY) % Math.min(AQ.length, Math.ceil((first.total || 1) / PAGE)) : 0;
+    calls.naqi = 1;
+    try { entries.push({ k: AQ[n], body: await fetchPage(env, n), fetched: now, expires: now + HOUR, modified: null }); }
+    catch (e) { errors.push(e.message); }
+  }
 
   const news = TEST_CITIES.filter(c => stations[c.station] && stations[c.station].t !== was[c.station]?.t)
     .map(c => ({ ...c, s: stations[c.station], place: area(stations[c.station].lat, stations[c.station].lon) }));
@@ -106,10 +118,11 @@ async function tick(env, now) {
 }
 
 async function health(env) {
-  const now = clock(), s = await load(env, ["stations", "status"], now), st = s.cache.stations, last = s.cache.status;
+  const now = clock(), s = await load(env, ["stations", "status", "aq:0"], now), st = s.cache.stations, last = s.cache.status;
   const age = t => (t ? Math.round((now - t) / 60) : null);
   const ok = !!last && now - last.fetched < 30 * 60 && !!st && now - st.fetched < HOUR;
   return reply({ ok, lastRunMinutesAgo: age(last?.fetched), stationsMinutesAgo: age(st?.fetched), stations: Object.keys(st?.body ?? {}).length,
+    naqiMinutesAgo: age(s.cache["aq:0"]?.fetched),
     weatherApiCallsToday: s.calls, dailyAllowance: s.set.dailyCalls, problems: last?.body.errors ?? ["the 10-minute task has not run yet"] }, ok ? 200 : 503);
 }
 

@@ -14,8 +14,11 @@ import kotlin.math.tan
 object Sky {
     enum class Body { SUN, MOON, STARS }
 
-    /** [x] runs from 0 at the left edge to 1 at the right. [phase] is 0 new, 90 first quarter, 180 full. */
-    data class Scene(val body: Body, val x: Double, val phase: Double)
+    /**
+     * [x] is how much of the time from [rise] to [set] has passed, 0 to 1. [phase] is 0 new, 90 first
+     * quarter, 180 full. With neither up, [body] is STARS and [next] is the one that rises first.
+     */
+    data class Scene(val body: Body, val x: Double, val phase: Double, val rise: Long? = null, val set: Long? = null, val next: Body? = null)
 
     private const val RAD = Math.PI / 180
     private fun s(d: Double) = sin(d * RAD)
@@ -72,6 +75,22 @@ object Sky {
         return null
     }
 
+    /** The next rise after [t], for a body that is down. */
+    fun rises(t: Long, lat: Double, lon: Double, moon: Boolean): Long? {
+        var a = t.toDouble()
+        repeat(300) {
+            val b = a + 300
+            if (height(b, lat, lon, moon) > 0) {
+                var down = a
+                var up = b
+                repeat(10) { val m = (up + down) / 2; if (height(m, lat, lon, moon) > 0) up = m else down = m }
+                return ((up + down) / 2).toLong()
+            }
+            a = b
+        }
+        return null
+    }
+
     fun riseAndSet(t: Long, lat: Double, lon: Double, moon: Boolean): Pair<Long, Long>? {
         val now = t.toDouble()
         if (height(now, lat, lon, moon) <= 0) return null
@@ -94,8 +113,10 @@ object Sky {
             // Up all day, near the poles: follow the local clock from midnight to midnight.
             val x = if (path != null) (t - path.first).toDouble() / (path.second - path.first)
             else (((t + lon * 240) % 86400 + 86400) % 86400) / 86400
-            return Scene(if (moon) Body.MOON else Body.SUN, x.coerceIn(0.0, 1.0), phase(t))
+            return Scene(if (moon) Body.MOON else Body.SUN, x.coerceIn(0.0, 1.0), phase(t), path?.first, path?.second)
         }
-        return Scene(Body.STARS, 0.5, phase(t))
+        val (body, rise) = listOf(Body.MOON to rises(t, lat, lon, true), Body.SUN to rises(t, lat, lon, false))
+            .filter { it.second != null }.minByOrNull { it.second!! } ?: return Scene(Body.STARS, 0.0, phase(t))
+        return Scene(Body.STARS, 0.0, phase(t), rise, edge(rise!! + 120.0, 1, lat, lon, body == Body.MOON)?.toLong(), body)
     }
 }

@@ -14,7 +14,7 @@ export const TEST_CITIES = [
   { city: "Bengaluru", station: "VOBL" }, { city: "Mumbai", station: "VABB" },
   { city: "Delhi", station: "VIDP" }, { city: "Chennai", station: "VOMM" },
   { city: "Kolkata", station: "VECC" }, { city: "Hyderabad", station: "VOHS" },
-  { city: "Ahmedabad", station: "VAAH" }, { city: "Pune", station: "VAPO" },
+  { city: "Ahmedabad", station: "VAAH" }, { city: "Guwahati", station: "VEGT" },
   { city: "Kochi", station: "VOCI" }, { city: "Lucknow", station: "VILK" },
 ];
 

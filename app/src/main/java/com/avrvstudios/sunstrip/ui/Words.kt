@@ -38,6 +38,8 @@ object Words {
     /** Always the date first, as DD-MMM-YY, with English months in every language. */
     fun stamp(c: Context, t: Long) = "${format(t, "dd-MMM-yy")} ${time(c, t)}"
     fun span(c: Context, r: LongRange) = "${time(c, r.first)}–${time(c, r.last)}".let { if (it.count { x -> x == 'm' } == 2 && it.takeLast(2) == it.substringBefore('–').takeLast(2)) it.replaceFirst(Regex(" [ap]m"), "") else it }
+    /** "11:59–12:44 pm": only the end keeps its am or pm. A muhurta is short, so the start is clear. */
+    fun brief(c: Context, r: LongRange) = "${time(c, r.first).removeSuffix(" am").removeSuffix(" pm")}–${time(c, r.last)}"
     /** "Fri" for a date such as 2026-12-25. */
     fun day(c: Context, date: String): String = c.resources.getStringArray(R.array.days)[LocalDate.parse(date).dayOfWeek.value - 1]
 
@@ -74,18 +76,6 @@ object Words {
         val t = r.startsAt ?: return emptyList()
         return if (t <= now + 600) listOf(c.getString(R.string.rain_soon))
         else listOf(c.getString(R.string.rain_likely, hour(c, t)), c.getString(R.string.rain_likely_short, hour(c, t)))
-    }
-
-    /** Air quality as one line, longest wording first. */
-    fun air(c: Context, a: Weather.Air, pm: Boolean, aqi: Boolean): List<String> {
-        val dust = "PM2.5 ${a.pm25.roundToInt()}"
-        val index = c.getString(R.string.aqi_india, a.aqi)
-        val word = rating(c, a.rating)
-        return when {
-            pm && aqi -> listOf("$dust µg/m³ · $index · $word", "$dust · $index · $word", "$dust · AQI ${a.aqi} · $word")
-            pm -> listOf("$dust µg/m³ · $word", "$dust · $word")
-            else -> listOf("$index · $word")
-        }
     }
 
     fun special(c: Context, n: Int) = c.getString(when (n) { Panchang.EKADASHI -> R.string.ekadashi; Panchang.PURNIMA -> R.string.purnima; else -> R.string.amavasya })
