@@ -33,7 +33,7 @@ jobs:
           printf '%s' "$KEY" | tr -d '[:space:]' | base64 -d > "$F" || { echo "::error::UPLOAD_KEY was not copied completely."; exit 1; }
           keytool -list -keystore "$F" -storepass "$PASSWORD" -alias upload > /dev/null || { echo "::error::The key and the password do not belong together, or one was not copied completely."; exit 1; }
           echo "UPLOAD_KEY_FILE=$F" >> "$GITHUB_ENV"; echo "UPLOAD_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
-      - run: gradle --no-daemon testReleaseUnitTest lintRelease
+      - run: gradle --no-daemon testDebugUnitTest lintRelease
       - run: gradle --no-daemon bundleRelease assembleRelease
       - name: Check the result
         run: |
