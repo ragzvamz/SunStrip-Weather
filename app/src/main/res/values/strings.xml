@@ -80,7 +80,7 @@
     <string name="history_score">%1$d of the last %2$d refreshes came on time</string>
     <string name="pm_scale">What AQI and PM2.5 mean</string>
     <string name="credits">Data</string>
-    <string name="air_note">India's official index (NAQI, from CPCB). It looks at the last 24 hours, so other apps can show a different number.</string>
+    <string name="air_note">The official index for India (NAQI, from CPCB). It looks at the last 24 hours, so other apps can show a different number.</string>
     <string name="naqi_note">Official NAQI from %1$s, %2$d km away, %3$s</string>
     <string name="naqi_estimate">~ means an estimate from the forecast. No official reading is available nearby.</string>
     <string name="by_auto">Automatic</string>

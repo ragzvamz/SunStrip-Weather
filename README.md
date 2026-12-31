@@ -26,10 +26,11 @@ It keeps no user data and no request logs. Positions are rounded to an area of a
 1. **Cloudflare:** create a free account. Open **Workers & Pages** once, so that it gives you a `workers.dev` address.
 2. **Cloudflare token:** create an API token from the "Edit Cloudflare Workers" template and add the permission **D1: Edit**.
 3. **WeatherAPI.com:** create a free account and copy the key.
-4. **This repository:** open Settings, then Secrets and variables, then Actions.
-   - Add four repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `WEATHERAPI_KEY` and `CONTACT`.
+4. **data.gov.in:** create a free account and copy the API key from **My Account**. It gives the official air quality (NAQI). Without it the app shows an estimate.
+5. **This repository:** open Settings, then Secrets and variables, then Actions.
+   - Add five repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `WEATHERAPI_KEY`, `DATAGOV_KEY` and `CONTACT`.
    - `CONTACT` is your support email. MET Norway requires it and will see it. It is kept as a secret because this repository's run logs are public.
-5. Open **Actions**, choose **Weather server**, then **Run workflow**. The log ends with the server's address.
+6. Open **Actions**, choose **Weather server**, then **Run workflow**. The log ends with the server's address.
 
 Never paste a token or key into a chat, a file or an issue.
 
