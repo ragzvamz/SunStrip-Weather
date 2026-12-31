@@ -26,42 +26,39 @@ object SkyPainter {
         return b to Canvas(b).apply { scale(density, density) }
     }
 
-    /**
-     * The path in the sky: half an oval that stands on the horizon. Like the real Sun, the body covers
-     * equal angles in equal times, so it climbs fast after rising and is highest halfway to its setting.
-     */
+    /** A part of the Sun's path: a good time, or a bad one. */
+    data class Band(val from: Float, val to: Float, val good: Boolean)
+
+    /** The path across the whole strip. Distance along it is time: halfway between rise and set is the middle. */
     private class Track(w: Float, h: Float) {
-        val r = minOf(h * 0.2f, 9f) // a taller strip gives a higher arc, not a larger Sun
-        val horizon = h - r * 1.65f
-        private val rise = horizon - r * 1.65f
-        private val middle = w / 2
-        private val reach = w / 2 - r * 1.7f
-        val left = middle - reach
-        val right = middle + reach
-        fun x(f: Float) = middle - reach * cos(Math.PI * f).toFloat()
-        fun y(f: Float) = horizon - rise * sin(Math.PI * f).toFloat()
+        val r = minOf(h * 0.23f, 11f)
+        private val margin = r * 1.7f
+        private val span = w - 2 * margin
+        private val low = h - r * 1.65f
+        private val rise = low - r * 1.75f
+        fun x(f: Float) = margin + span * f
+        fun y(f: Float) = low - rise * sin(Math.PI * f).toFloat()
         fun line(from: Float, to: Float) = Path().apply { for (i in 0..40) { val f = from + (to - from) * i / 40; if (i == 0) moveTo(x(f), y(f)) else lineTo(x(f), y(f)) } }
     }
 
     /**
-     * The horizon, the path and the stars, in one colour. The part already covered is solid, and what
-     * is left is dotted. The strip has no background of its own, so the widget tints this layer with
-     * the style's text colour, which the phone switches between light and dark.
+     * The path and the stars, in one colour. The part already covered is stronger. The strip has no
+     * background of its own, so the widget tints this layer with the style's text colour, which the
+     * phone switches between light and dark.
      */
     fun path(w: Float, h: Float, density: Float, scene: Sky.Scene): Bitmap {
         val (bmp, c) = canvas(w, h, density)
         val t = Track(w, h)
         val f = scene.x.toFloat()
-        if (scene.body != Sky.Body.SUN) stars(c, w, t.horizon - 2f, t.x(f), t.r * 1.7f)
+        if (scene.body != Sky.Body.SUN) stars(c, w, h, t.x(f), t.r * 1.7f)
         fun pen(width: Float, alpha: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = width; strokeCap = Paint.Cap.ROUND; color = ColorUtils.setAlphaComponent(Color.WHITE, alpha) }
-        c.drawLine(t.left - t.r, t.horizon, t.right + t.r, t.horizon, pen(1f, 80))
-        c.drawPath(t.line(f, 1f), pen(1.6f, 130).apply { pathEffect = DashPathEffect(floatArrayOf(0.1f, 4f), 0f) })
-        if (f > 0) c.drawPath(t.line(0f, f), pen(2f, 225))
+        c.drawPath(t.line(0f, 1f), pen(1.6f, 105))
+        if (f > 0) c.drawPath(t.line(0f, f), pen(2.2f, 225))
         return bmp
     }
 
     /** The Sun or Moon with the weather over it. Before it rises, it waits on the horizon, half seen. */
-    fun body(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?, plain: Boolean = false): Bitmap {
+    fun body(w: Float, h: Float, density: Float, scene: Sky.Scene, condition: String?, plain: Boolean = false, bands: List<Band> = emptyList()): Bitmap {
         val (bmp, c) = canvas(w, h, density)
         val t = Track(w, h)
         val f = scene.x.toFloat()
@@ -69,6 +66,13 @@ object SkyPainter {
         val y = t.y(f)
         val low = ((abs(scene.x - 0.5) * 2 - 0.6) / 0.4).coerceIn(0.0, 1.0).toFloat() // 1 at the horizon
         val glow = if (plain) 0f else minOf(y, h - y, t.r * 2.4f)
+        // Good and bad times lie on the path, each with the same mark as beside its words.
+        for (b in bands) {
+            c.drawPath(t.line(b.from, b.to), Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.5f; strokeCap = Paint.Cap.ROUND; color = if (b.good) GOOD else BAD })
+            val middle = (b.from + b.to) / 2
+            val size = minOf(10f, h * 0.34f)
+            if (abs(t.x(middle) - x) > t.r * 1.7f + size / 2) { c.save(); c.translate(t.x(middle) - size / 2, t.y(middle) - size / 2); mark(c, size, b.good); c.restore() }
+        }
         when (scene.body) {
             Sky.Body.SUN -> sun(c, x, y, t.r, low, glow)
             Sky.Body.MOON -> moon(c, x, y, t.r, scene.phase, glow = glow)
@@ -79,7 +83,7 @@ object SkyPainter {
             }
         }
         val shift = if (x > w - t.r * 3.2f) -t.r * 0.55f else t.r * 0.55f
-        weather(c, if (scene.body == Sky.Body.STARS) w / 2 else x + shift, if (scene.body == Sky.Body.STARS) t.horizon - t.r else y + t.r * 0.45f, t.r, condition, grey = true)
+        weather(c, if (scene.body == Sky.Body.STARS) w / 2 else x + shift, if (scene.body == Sky.Body.STARS) t.y(0.5f) + t.r * 0.45f else y + t.r * 0.45f, t.r, condition, grey = true)
         return bmp
     }
 
@@ -106,14 +110,19 @@ object SkyPainter {
     }
 
     /** A tick for the good time, a cross for the bad one, so that colour is not the only sign. */
-    fun mark(size: Float, density: Float, good: Boolean): Bitmap {
-        val (b, c) = canvas(size, size, density)
+    fun mark(size: Float, density: Float, good: Boolean): Bitmap = canvas(size, size, density).let { (b, c) -> mark(c, size, good); b }
+
+    private val GOOD = 0xFF1B8A53.toInt()
+    private val BAD = 0xFFD13B3B.toInt()
+
+    private fun mark(c: Canvas, size: Float, good: Boolean) {
+        c.save()
         c.scale(size / 16, size / 16)
-        c.drawCircle(8f, 8f, 7.5f, fill(if (good) 0xFF1B8A53.toInt() else 0xFFD13B3B.toInt()))
+        c.drawCircle(8f, 8f, 7.5f, fill(if (good) GOOD else BAD))
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = 2f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
         if (good) c.drawPath(Path().apply { moveTo(4.8f, 8.3f); lineTo(7f, 10.5f); lineTo(11.2f, 5.8f) }, pen)
         else { c.drawLine(5.5f, 5.5f, 10.5f, 10.5f, pen); c.drawLine(10.5f, 5.5f, 5.5f, 10.5f, pen) }
-        return b
+        c.restore()
     }
 
     fun symbol(size: Float, density: Float, condition: String?, day: Boolean): Bitmap {

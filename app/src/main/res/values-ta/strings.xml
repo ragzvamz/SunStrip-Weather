@@ -15,6 +15,9 @@
     <string name="back">பின்செல்</string>
     <string name="nothing_found">இடம் கிடைக்கவில்லை. அருகிலுள்ள ஊரை முயலுங்கள்.</string>
     <string name="no_location">உங்கள் இருப்பிடம் கிடைக்கவில்லை. கீழே உங்கள் ஊரைத் தேடுங்கள்.</string>
+    <string name="location_off">உங்கள் ஃபோனில் லொகேஷன் ஆஃப் ஆக உள்ளது. ஒருமுறை ஆன் செய்து, மீண்டும் பொத்தானைத் தட்டுங்கள். பிறகு ஆஃப் செய்யலாம்.</string>
+    <string name="location_denied">உங்கள் இருப்பிடத்தைப் படிக்க SunStrip-க்கு அனுமதி இல்லை. அமைப்புகளில் அனுமதியுங்கள், அல்லது கீழே உங்கள் ஊரைத் தேடுங்கள்.</string>
+    <string name="open_settings">அமைப்புகளைத் திற</string>
     <string name="outside_india">SunStrip தற்போது இந்தியாவில் மட்டுமே இயங்கும்.</string>
     <string name="my_area">என் பகுதி</string>
     <string name="station_note">%1$d கி.மீ. தொலைவிலுள்ள விமான நிலையத்தில் அளந்தது, %2$s</string>

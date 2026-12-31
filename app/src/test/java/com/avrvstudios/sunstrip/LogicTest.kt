@@ -31,6 +31,14 @@ class LogicTest {
         assertEquals(0.5f, com.avrvstudios.sunstrip.widget.SkyPainter.along(90.0, true), 0.01f)
     }
 
+    @Test fun `good and bad times sit on the path by the clock`() {
+        val noon = java.time.LocalDate.of(2026, 12, 31).atTime(11, 0).atZone(india).toEpochSecond() // a Thursday: Rahu Kalam is the sixth eighth of daylight
+        val (good, bad) = com.avrvstudios.sunstrip.widget.bands(Panchang.of(noon, 12.97, 77.59, india), Sky.scene(noon, 12.97, 77.59))
+        assertTrue(good.good); assertEquals(7 / 15f, good.from, 0.01f); assertEquals(8 / 15f, good.to, 0.01f)
+        assertFalse(bad.good); assertEquals(5 / 8f, bad.from, 0.01f); assertEquals(6 / 8f, bad.to, 0.01f)
+        val night = noon + 10 * 3600; assertTrue(com.avrvstudios.sunstrip.widget.bands(Panchang.of(night, 12.97, 77.59, india), Sky.scene(night, 12.97, 77.59)).isEmpty())
+    }
+
     @Test fun `every moment of a month gives a position inside the strip`() {
         for (i in 0 until 30 * 48) { val s = Sky.scene(1798092000L + i * 1800, 28.6, 77.2); assertTrue(s.x in 0.0..1.0); assertTrue(s.phase in 0.0..360.0) }
         assertEquals(Sky.Body.SUN, Sky.scene(1782000000, 78.2, 15.6).body) // midnight sun
@@ -92,6 +100,7 @@ class LogicTest {
             var need = 2 * p.pad + p.strip + 4 + small + (if (p.wide) maxOf(Plan.line(p.temp, s), beside) else Plan.line(p.temp, s) + beside + if (p.place) small else 0)
             need += if (p.shared) maxOf(gauge, 2 * small) else (if (p.air) gauge else 0) + p.calendar * small
             if (p.lunar) need += small
+            if (p.times) need += Plan.line(Plan.TINY, s)
             // The calendar must never push out the air quality.
             if (cal && lead == Plan.LATIN && s <= 1.15f && h >= 160 && (w >= 300 || h >= 190)) assertTrue("$w x $h at $s: $p", p.air && (p.calendar > 0 || rain && !p.wide))
             listOf(p.hours, p.days).forEach { if (it > 0) need += 2 * small + Plan.SYMBOL }

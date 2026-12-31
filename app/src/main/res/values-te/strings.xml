@@ -15,6 +15,9 @@
     <string name="back">వెనుకకు</string>
     <string name="nothing_found">ప్రదేశం దొరకలేదు. దగ్గరి ఊరు ప్రయత్నించండి.</string>
     <string name="no_location">మీ స్థానం దొరకలేదు. కింద మీ ఊరిని వెతకండి.</string>
+    <string name="location_off">మీ ఫోన్‌లో లొకేషన్ ఆఫ్‌లో ఉంది. ఒకసారి ఆన్ చేసి, మళ్లీ బటన్ నొక్కండి. తర్వాత ఆఫ్ చేయవచ్చు.</string>
+    <string name="location_denied">మీ స్థానాన్ని చదవడానికి SunStripకు అనుమతి లేదు. సెట్టింగ్‌లలో అనుమతించండి, లేదా కింద మీ ఊరిని వెతకండి.</string>
+    <string name="open_settings">సెట్టింగ్‌లు తెరవండి</string>
     <string name="outside_india">SunStrip ప్రస్తుతం భారతదేశంలో మాత్రమే పనిచేస్తుంది.</string>
     <string name="my_area">నా ప్రాంతం</string>
     <string name="station_note">%1$d కి.మీ. దూరంలోని విమానాశ్రయంలో కొలిచినది, %2$s</string>

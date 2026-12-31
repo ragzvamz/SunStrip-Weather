@@ -44,9 +44,12 @@ adb emu geo fix 77.5946 12.9716 > /dev/null
 adb logcat -c
 adb shell am start -W -n $APP/com.avrvstudios.sunstrip.MainActivity | grep -E 'TotalTime|Error'
 sleep 4; shot 1-setup; check "setup screen opens" "$(find_text 'Use my location')"
-for i in $(seq 25); do adb emu geo fix 77.5946 12.9716 > /dev/null; sleep 1; done &
+for i in $(seq 60); do adb emu geo fix 77.5946 12.9716 > /dev/null; sleep 1; done &
+# Location starts switched off, as on many people's phones.
+adb shell cmd location set-location-enabled false; sleep 2; tap '^Close$' 2
 tap 'Use my location' 6; shot 2-permission
-tap '^(While using the app|WHILE USING THE APP)$' 22; shot 3-after-location
+tap '^(While using the app|WHILE USING THE APP)$' 6; shot 3-switch-on; check "asks to turn location on" "$(find_text '^(Turn on|OK)$')"
+tap '^(Turn on|OK)$' 25; shot 3-after-location; check "then finds the place by itself" "$(find_text 'Refresh now')"
 if [ -z "$(find_text 'Refresh now')" ]; then echo "NOTE  location was not found on the virtual phone, so a city is chosen"; tap '^Bengaluru$' 12; fi
 shot 4-page; check "live weather arrives" "$(find_text 'Updated [0-9]{2}-')"; ui | grep -oE 'text="[^"]{2,}"' | head -40
 adb shell cmd location set-location-enabled false; sleep 4

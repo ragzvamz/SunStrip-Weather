@@ -16,12 +16,15 @@ data class Plan(
     val calendar: Int, val shared: Boolean,
     /** One more line, with the lunar day. */
     val lunar: Boolean, val hours: Int, val days: Int,
+    /** Rise and set times below the sky. */
+    val times: Boolean = false,
 ) {
     /** What there is to show, and how tall the script of the language is. */
     data class Wish(val rain: Boolean, val air: Boolean, val hours: Boolean, val days: Boolean = hours, val calendar: Boolean = false, val leading: Float = LATIN)
 
     companion object {
         const val SMALL = 12
+        const val TINY = 11
         const val TEXT = 14
         const val SYMBOL = 22
         /** A colour scale, and the space around it. */
@@ -32,7 +35,7 @@ data class Plan(
         const val INDIC = 1.75f
 
         /** A taller sky uses up part of the room that nothing else needs. */
-        private fun grow(left: Int) = (left / 2).coerceIn(0, 24)
+        private fun grow(left: Int) = if (left <= 12) maxOf(left, 0) else (left / 2).coerceIn(12, 24)
 
         /** Height of a line of text in dp. */
         fun line(sp: Int, scale: Float, leading: Float = LATIN) = ceil(sp * leading * scale).toInt()
@@ -67,7 +70,8 @@ data class Plan(
                 val lunar = calendar == 2 && take(small)
                 val hours = rows(wish.hours, 46, 7)
                 val days = rows(wish.days && hours > 0, 46, 7)
-                return Plan(true, pad, temp, strip + grow(left), beside == 2 || wish.rain, beside == 2 || !wish.rain, true, air, calendar, together, lunar, hours, days)
+                val times = take(line(TINY, scale) + 6)
+                return Plan(true, pad, temp, strip + grow(left), beside == 2 || wish.rain, beside == 2 || !wish.rain, true, air, calendar, together, lunar, hours, days, times)
             }
             // Rain, air quality and one calendar line come before a large temperature.
             val rains = if (wish.rain) text else 0

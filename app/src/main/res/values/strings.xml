@@ -17,6 +17,9 @@
     <string name="back">Back</string>
     <string name="nothing_found">No place found. Try a nearby town.</string>
     <string name="no_location">Your location could not be found. Search for your town below.</string>
+    <string name="location_off">Location is off on your phone. Turn it on once, then tap the button again. You can turn it off afterwards.</string>
+    <string name="location_denied">SunStrip is not allowed to read your location. Allow it in the settings, or search for your town below.</string>
+    <string name="open_settings">Open settings</string>
     <string name="outside_india">SunStrip works only in India for now.</string>
     <string name="my_area">My area</string>
     <string name="station_note">Measured at an airport %1$d km away, %2$s</string>

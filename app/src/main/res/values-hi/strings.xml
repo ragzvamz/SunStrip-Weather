@@ -15,6 +15,9 @@
     <string name="back">वापस</string>
     <string name="nothing_found">कोई जगह नहीं मिली। पास का शहर खोजें।</string>
     <string name="no_location">आपका स्थान नहीं मिला। नीचे अपना शहर खोजें।</string>
+    <string name="location_off">आपके फ़ोन में लोकेशन बंद है। इसे एक बार चालू करें, फिर बटन दोबारा दबाएँ। बाद में बंद कर सकते हैं।</string>
+    <string name="location_denied">SunStrip को आपका स्थान पढ़ने की अनुमति नहीं है। सेटिंग में अनुमति दें, या नीचे अपना शहर खोजें।</string>
+    <string name="open_settings">सेटिंग खोलें</string>
     <string name="outside_india">SunStrip अभी केवल भारत में काम करता है।</string>
     <string name="my_area">मेरा इलाका</string>
     <string name="station_note">%1$d किमी दूर हवाई अड्डे पर मापा गया, %2$s</string>

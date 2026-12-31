@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -166,13 +167,24 @@ private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
             val found = Locate.once(context)
             finding = false
             when {
-                found == null -> problem = R.string.no_location
+                found == null -> problem = if (Locate.isOn(context)) R.string.no_location else R.string.location_off
                 !Places.covered(found.lat, found.lon) -> problem = R.string.outside_india
                 else -> onChosen(found)
             }
         }
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) find() else problem = R.string.no_location }
+    val switch = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { if (Locate.isOn(context)) find() else problem = R.string.location_off }
+    // Location may be off: Android then asks once to turn it on, and the search goes on by itself.
+    fun start() {
+        if (Locate.isOn(context)) { find(); return }
+        finding = true; problem = null
+        scope.launch {
+            val box = Locate.switchOn(context)
+            finding = false
+            if (box == null || runCatching { switch.launch(IntentSenderRequest.Builder(box).build()) }.isFailure) problem = R.string.location_off
+        }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) start() else problem = R.string.location_denied }
     // A city with known areas asks one more question: which part?
     var city by remember { mutableStateOf<Places.Town?>(null) }
     var areas by remember { mutableStateOf(emptyList<Places.Town>()) }
@@ -188,7 +200,15 @@ private fun Setup(onCancel: (() -> Unit)?, onChosen: (Place) -> Unit) {
                 Text(stringResource(R.string.setup_why), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button({ ask.launch(Locate.PERMISSION) }, Modifier.fillMaxWidth(), enabled = !finding) { Text(stringResource(if (finding) R.string.finding else R.string.use_location)) }
                 if (onCancel != null) OutlinedButton(onCancel, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
-                problem?.let { Text(stringResource(it), fontWeight = FontWeight.Medium) }
+                problem?.let {
+                    Text(stringResource(it), fontWeight = FontWeight.Medium)
+                    val fix = when (it) {
+                        R.string.location_off -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                        R.string.location_denied -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        else -> null
+                    }
+                    if (fix != null) OutlinedButton({ runCatching { context.startActivity(fix) } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_settings)) }
+                }
                 OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp), label = { Text(stringResource(R.string.search_place)) }, singleLine = true)
                 if (typed.isNotBlank() && towns.isEmpty()) Text(stringResource(R.string.nothing_found))
             }

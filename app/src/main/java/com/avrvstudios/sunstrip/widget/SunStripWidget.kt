@@ -164,7 +164,8 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
             Spacer(GlanceModifier.defaultWeight())
         }
         Column(GlanceModifier.fillMaxWidth()) {
-            Heavens(pen, plan, full, Sky.scene(now, place.lat, place.lon), w.condition)
+            val scene = Sky.scene(now, place.lat, place.lon)
+            Heavens(pen, plan, full, scene, w.condition, bands(panchang, scene))
             Spacer(GlanceModifier.height(4.dp))
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val stampSize = fit.size(stamp, if (plan.wide) full * 0.7f else full, Plan.SMALL, old)
@@ -180,24 +181,26 @@ private fun Face(context: Context, pen: Pen, w: Weather, place: Place, now: Long
     }
 }
 
-/** The path of the Sun or Moon, with the times of its rise and set at the two ends. */
+/** The path of the Sun or Moon across the whole widget. Its rise and set times stand below where there is room. */
 @Composable
-private fun Heavens(pen: Pen, plan: Plan, full: Float, scene: Sky.Scene, condition: String?) {
+private fun Heavens(pen: Pen, plan: Plan, full: Float, scene: Sky.Scene, condition: String?, bands: List<SkyPainter.Band>) {
     val c = pen.context
-    val rise = scene.rise?.let { "↑ " + Words.time(c, it) }
-    val set = scene.set?.let { Words.time(c, it) + " ↓" }
-    val named = plan.wide && rise != null && set != null
-    val end = if (named) maxOf(pen.fit.width(rise!!, 11f, false), pen.fit.width(set!!, 11f, false)) else 0f
-    val room = full - 2 * end
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        if (named) Text(rise!!, GlanceModifier.width(end.dp), TextStyle(pen.soft, 11.sp), maxLines = 1)
-        val whole = GlanceModifier.width(room.dp).height(plan.strip.dp)
-        Box(whole) {
-            Image(ImageProvider(SkyPainter.path(room, plan.strip.toFloat(), pen.density, scene)), null, whole, ContentScale.FillBounds, ColorFilter.tint(pen.soft))
-            Image(ImageProvider(SkyPainter.body(room, plan.strip.toFloat(), pen.density, scene, condition, pen.plain)), Words.sky(c, scene) + ", " + Words.condition(c, condition), whole, ContentScale.FillBounds)
-        }
-        if (named) Text(set!!, GlanceModifier.width(end.dp), TextStyle(pen.soft, 11.sp, textAlign = TextAlign.End), maxLines = 1)
+    val whole = GlanceModifier.fillMaxWidth().height(plan.strip.dp)
+    Box(whole) {
+        Image(ImageProvider(SkyPainter.path(full, plan.strip.toFloat(), pen.density, scene)), null, whole, ContentScale.FillBounds, ColorFilter.tint(pen.soft))
+        Image(ImageProvider(SkyPainter.body(full, plan.strip.toFloat(), pen.density, scene, condition, pen.plain, bands)), Words.sky(c, scene) + ", " + Words.condition(c, condition), whole, ContentScale.FillBounds)
     }
+    if (plan.times && scene.rise != null && scene.set != null) Row(GlanceModifier.fillMaxWidth()) {
+        Text("↑ " + Words.time(c, scene.rise), GlanceModifier.defaultWeight(), TextStyle(pen.soft, Plan.TINY.sp), maxLines = 1)
+        Text(Words.time(c, scene.set) + " ↓", style = TextStyle(pen.soft, Plan.TINY.sp), maxLines = 1)
+    }
+}
+
+/** The good and bad times as parts of the Sun's path. At night the path is the Moon's, so there are none. */
+internal fun bands(p: Panchang.Day?, scene: Sky.Scene): List<SkyPainter.Band> {
+    if (p == null || scene.body != Sky.Body.SUN || scene.rise == null || scene.set == null) return emptyList()
+    fun at(t: Long) = ((t - scene.rise).toFloat() / (scene.set - scene.rise)).coerceIn(0f, 1f)
+    return listOfNotNull(p.good?.let { SkyPainter.Band(at(it.first), at(it.last), true) }, SkyPainter.Band(at(p.bad.first), at(p.bad.last), false))
 }
 
 /** AQI and PM2.5, each a number over its own colour scale. */
