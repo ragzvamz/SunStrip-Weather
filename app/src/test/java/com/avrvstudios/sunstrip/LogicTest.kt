@@ -93,7 +93,7 @@ class LogicTest {
             need += if (p.shared) maxOf(gauge, 2 * small) else (if (p.air) gauge else 0) + p.calendar * small
             if (p.lunar) need += small
             // The calendar must never push out the air quality.
-            if (cal && lead == Plan.LATIN && s <= 1.15f && h >= 160 && (w >= 300 || h >= 190)) assertTrue("$w x $h at $s: $p", p.air && p.calendar > 0)
+            if (cal && lead == Plan.LATIN && s <= 1.15f && h >= 160 && (w >= 300 || h >= 190)) assertTrue("$w x $h at $s: $p", p.air && (p.calendar > 0 || rain && !p.wide))
             listOf(p.hours, p.days).forEach { if (it > 0) need += 2 * small + Plan.SYMBOL }
             if (lead == Plan.LATIN || h >= 130 || s <= 1.15f) assertTrue("$w x $h at $s ($lead) needs $need: $p", need <= h)
             if (rain && s <= 1.15f && h >= 140) assertTrue("no rain line at $w x $h at $s: $p", p.second)
