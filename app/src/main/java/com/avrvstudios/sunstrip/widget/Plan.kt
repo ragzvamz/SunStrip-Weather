@@ -50,15 +50,15 @@ data class Plan(
             fun rows(has: Boolean, width: Int, most: Int) = if (has && take(row)) ((w - 2 * pad) / (width * scale)).toInt().coerceIn(2, most) else 0
 
             if (wide) {
-                val shared = wish.air && wish.calendar && w - 2 * pad >= 270 * scale
+                val shared = wish.air && wish.calendar && w - 2 * pad >= 270 // with a large text size, the words shrink to fit
                 val pair = 2 * small + 2
                 val both = if (shared) maxOf(pair, gauge) else (if (wish.air) gauge else 0) + (if (wish.calendar) pair else 0)
                 // The temperature gives way first. It is only digits, so it never needs the taller lines.
                 val sizes = listOf(46, 38, 32, 26).filter { it <= if (h in 200..260) 38 else 46 }
                 fun fits(it: Int, more: Int) = maxOf(line(it, scale), text) + more <= left
-                val temp = listOf(both, if (wish.air) gauge else small, 0).firstNotNullOfOrNull { more -> sizes.firstOrNull { fits(it, more) } } ?: 20
+                val temp = listOf(both, if (wish.air && wish.calendar) gauge + small else 0, if (wish.air) gauge else small, 0).firstNotNullOfOrNull { more -> sizes.firstOrNull { fits(it, more) } } ?: 20
                 // Two lines may stand beside the temperature.
-                val spare = listOf(both, gauge, 0).firstOrNull { fits(temp, it) } ?: 0
+                val spare = listOf(both, gauge + small, gauge, 0).firstOrNull { fits(temp, it) } ?: 0
                 val beside = if (2 * text <= maxOf(line(temp, scale), minOf(left - spare, line(temp, scale) + 8))) 2 else 1
                 left -= maxOf(line(temp, scale), beside * text)
                 val together = shared && take(both)
