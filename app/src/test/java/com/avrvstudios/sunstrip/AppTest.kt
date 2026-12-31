@@ -111,7 +111,7 @@ class AppTest {
     /** Sharp pictures for the store listing. */
     @Test @Config(qualifiers = "w411dp-h891dp-xxxhdpi") fun storePictures() {
         val calm = """{"pm25":21.4,"at":$now,"estimated":false,"main":"PM2.5","station":{"name":"BTM Layout, Bengaluru","km":6},"india":{"value":46,"rating":"good"}}"""
-        store.saveWeather(sample(now, 26.0, air = calm), now); draw("store-day", 340, 230); draw("store-big", 340, 400)
+        store.saveWeather(sample(now, 26.0, air = calm), now); draw("store-day", 340, 230);
         for (s in Style.entries) { store.style = s; draw("store-$s", 340, 160) }
         store.style = Style.GLASS; store.appearance = Appearance.DARK; draw("store-dark", 340, 230)
         store.appearance = Appearance.LIGHT; store.calendar = true; draw("store-calendar", 340, 230); store.calendar = false
