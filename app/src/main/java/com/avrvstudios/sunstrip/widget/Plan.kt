@@ -42,7 +42,7 @@ data class Plan(
             val pad = if (h < 170) 10 else 14
             val text = line(TEXT, scale, wish.leading)
             val small = line(SMALL, scale, wish.leading)
-            val strip = if (h / scale < 90) 18 else if (h / scale < 140) 22 else if (h < 170) 30 else 40
+            val strip = if (h / scale < 90) 18 else if (h / scale < 140) 22 else if (h / scale < 170) 30 else 40
             var left = h - 2 * pad - strip - 4 - small
             val row = 2 * small + SYMBOL + 6 // a row of hours or days
             val gauge = small + BAR + GAP
